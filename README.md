@@ -7,7 +7,6 @@
 - **Pagina Release GitHub (`v1.0.0-beta`):** [`https://github.com/mirkomrk/cassa-forte/releases/tag/v1.0.0-beta`](https://github.com/mirkomrk/cassa-forte/releases/tag/v1.0.0-beta)
 - **Download diretto APK (`CassaForte-v1.0.0-beta.apk`):** [`https://github.com/mirkomrk/cassa-forte/releases/download/v1.0.0-beta/CassaForte-v1.0.0-beta.apk`](https://github.com/mirkomrk/cassa-forte/releases/download/v1.0.0-beta/CassaForte-v1.0.0-beta.apk)
 
-*(Sostituisci `<OWNER>/<REPO>` con il percorso del tuo repository GitHub dopo aver eseguito il push e avviato la pipeline di release con i Secret di firma.)*
 
 ### Come installare l'APK su Android
 
