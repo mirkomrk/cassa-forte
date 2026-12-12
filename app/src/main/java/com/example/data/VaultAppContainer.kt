@@ -1,0 +1,99 @@
+package com.example.data
+
+import android.content.Context
+import com.example.data.icons.AndroidIconPackProvider
+import com.example.data.icons.AndroidIconStorageManager
+import com.example.data.icons.AndroidInstalledAppsProvider
+import com.example.data.icons.IconPackProvider
+import com.example.data.icons.IconStorageManager
+import com.example.data.icons.InstalledAppsProvider
+import com.example.data.local.VaultDatabase
+import com.example.data.security.AndroidKeystoreSealProvider
+import com.example.data.security.BiometricKeyManager
+import com.example.data.security.KeySealProvider
+import com.example.data.security.SharedPrefsAuthStorage
+import com.example.data.security.VaultAuthRepository
+import com.example.data.security.VaultBackupManager
+import com.example.data.security.VaultCsvExportManager
+import com.example.data.security.VaultSessionManager
+
+class VaultAppContainer(context: Context) {
+  private val appContext = context.applicationContext
+  private val database: VaultDatabase by lazy { VaultDatabase.getInstance(appContext) }
+
+  val iconStorageManager: IconStorageManager by lazy {
+    AndroidIconStorageManager(appContext)
+  }
+
+  val installedAppsProvider: InstalledAppsProvider by lazy {
+    AndroidInstalledAppsProvider(appContext)
+  }
+
+  val iconPackProvider: IconPackProvider by lazy {
+    AndroidIconPackProvider(appContext)
+  }
+
+  val metaStore: VaultMetaStore by lazy {
+    SharedPrefsVaultMetaStore(appContext)
+  }
+
+  val keySealProvider: KeySealProvider by lazy {
+    AndroidKeystoreSealProvider()
+  }
+
+  val biometricKeyManager: BiometricKeyManager by lazy {
+    BiometricKeyManager(appContext)
+  }
+
+  val authRepository: VaultAuthRepository by lazy {
+    VaultAuthRepository(
+      storage = SharedPrefsAuthStorage(appContext),
+      biometricKeyManager = biometricKeyManager,
+      keySealProvider = keySealProvider,
+    )
+  }
+
+  val sessionManager: VaultSessionManager by lazy {
+    VaultSessionManager(authRepository = authRepository)
+  }
+
+  val credentialRepository: CredentialRepository by lazy {
+    RoomCredentialRepository(
+      dao = database.credentialDao(),
+      sessionManager = sessionManager,
+      metaStore = metaStore,
+      iconStorageManager = iconStorageManager,
+    )
+  }
+
+  val backupManager: VaultBackupManager by lazy {
+    VaultBackupManager(
+      context = appContext,
+      credentialRepository = credentialRepository,
+      metaStore = metaStore,
+      iconStorageManager = iconStorageManager,
+    )
+  }
+
+  val csvExportManager: VaultCsvExportManager by lazy {
+    VaultCsvExportManager(
+      context = appContext,
+      credentialRepository = credentialRepository,
+      sessionManager = sessionManager,
+    )
+  }
+
+  val appPreferencesRepository: AppPreferencesRepository by lazy {
+    DataStoreAppPreferencesRepository(appContext)
+  }
+
+  companion object {
+    @Volatile private var instance: VaultAppContainer? = null
+
+    fun getInstance(context: Context): VaultAppContainer =
+      instance
+        ?: synchronized(this) {
+          instance ?: VaultAppContainer(context.applicationContext).also { instance = it }
+        }
+  }
+}

@@ -1,0 +1,376 @@
+<resources>
+    <string name="app_name">CASSA FORTE</string>
+
+    <!-- Navigazione e Barra Superiore -->
+    <string name="cd_back">Torna indietro</string>
+    <string name="cd_settings">Impostazioni</string>
+    <string name="cd_backup_quick">Backup rapido</string>
+    <string name="cd_search_clear">Cancella ricerca</string>
+    <string name="cd_add_credential">Aggiungi credenziale</string>
+    <string name="cd_toggle_password">Mostra o nascondi password</string>
+    <string name="cd_copy_username">Copia username</string>
+    <string name="cd_copy_email">Copia email</string>
+    <string name="cd_copy_password">Copia password</string>
+    <string name="cd_copy_url">Copia indirizzo URL</string>
+    <string name="cd_service_icon">Icona servizio %1$s</string>
+    <string name="cd_vault_shield">Logo CASSA FORTE</string>
+    <string name="cd_favorite_toggle">Preferito</string>
+    <string name="cd_edit_credential">Modifica credenziale</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_subtitle">Archivio personale</string>
+    <string name="dashboard_search_placeholder">Cerca servizio, username o categoria…</string>
+    <string name="dashboard_saved_credentials">Credenziali salvate</string>
+    <string name="dashboard_credentials_count">%1$d elementi</string>
+    <string name="dashboard_quick_backup_title">Backup e ripristino</string>
+    <string name="dashboard_quick_backup_subtitle">Esporta o ripristina la tua cassaforte</string>
+    <string name="dashboard_add_button">Nuova credenziale</string>
+    <string name="dashboard_filter_all">Tutte</string>
+    <string name="dashboard_filter_favorites">Preferite</string>
+    <string name="dashboard_empty_title">Nessuna credenziale trovata</string>
+    <string name="dashboard_empty_subtitle">Prova a modificare la ricerca oppure aggiungi una nuova credenziale.</string>
+    <string name="dashboard_demo_banner">Archivio locale • Ordine alfabetico A–Z</string>
+
+    <!-- Aggiunta e Modifica Credenziale -->
+    <string name="add_title">Nuova credenziale</string>
+    <string name="edit_title">Modifica credenziale</string>
+    <string name="add_subtitle">Inserisci i dati del servizio da conservare in CASSA FORTE</string>
+    <string name="edit_subtitle">Aggiorna i campi della credenziale selezionata</string>
+    <string name="add_service_label">Nome applicazione</string>
+    <string name="add_service_placeholder">es. Banca Intesa, GitHub, Poste…</string>
+    <string name="add_category_label">Categoria</string>
+    <string name="add_icon_label">Icona del servizio</string>
+    <string name="add_username_label">Username</string>
+    <string name="add_username_placeholder">es. luca.moretti</string>
+    <string name="add_email_label">Email (opzionale)</string>
+    <string name="add_email_placeholder">es. nome.cognome@email.it</string>
+    <string name="add_password_label">Password</string>
+    <string name="add_password_placeholder">Inserisci o genera una password</string>
+    <string name="add_generate_password">Suggerisci password</string>
+    <string name="add_website_label">URL (opzionale)</string>
+    <string name="add_website_placeholder">https://…</string>
+    <string name="add_notes_label">Note personali (opzionale)</string>
+    <string name="add_notes_placeholder">Codici di recupero, PIN secondari o promemoria…</string>
+    <string name="add_favorite_label">Aggiungi ai preferiti</string>
+    <string name="add_save_button">Salva credenziale</string>
+    <string name="edit_save_button">Aggiorna credenziale</string>
+    <string name="add_cancel_button">Annulla</string>
+    <string name="add_validation_error">Inserisci nome applicazione, username e password.</string>
+
+    <!-- Dettaglio Credenziale -->
+    <string name="detail_title">Dettaglio credenziale</string>
+    <string name="detail_username_title">Username</string>
+    <string name="detail_email_title">Email</string>
+    <string name="detail_password_title">Password</string>
+    <string name="detail_website_title">URL</string>
+    <string name="detail_notes_title">Note personali</string>
+    <string name="detail_category_title">Categoria</string>
+    <string name="detail_updated_title">Ultimo aggiornamento</string>
+    <string name="detail_copy_button">Copia</string>
+    <string name="detail_copied_message">%1$s copiato negli appunti</string>
+    <string name="detail_delete_button">Elimina credenziale</string>
+    <string name="detail_delete_dialog_title">Eliminare questa credenziale?</string>
+    <string name="detail_delete_dialog_body">Questa operazione eliminerà definitivamente \"%1$s\" dall\'archivio locale.</string>
+    <string name="detail_delete_confirm">Elimina</string>
+    <string name="detail_not_found">Credenziale non trovata</string>
+
+    <!-- Impostazioni -->
+    <string name="settings_title">Impostazioni</string>
+    <string name="settings_section_appearance">Personalizza aspetto</string>
+    <string name="settings_theme_mode">Modalità tema</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_light">Chiaro</string>
+    <string name="settings_theme_dark">Scuro</string>
+    <string name="settings_dynamic_color">Colori dinamici Android</string>
+    <string name="settings_dynamic_color_desc">Usa i colori di sistema invece della palette personalizzata</string>
+    <string name="settings_section_security">Sicurezza e Accesso</string>
+    <string name="settings_biometric_title">Sblocco biometrico</string>
+    <string name="settings_biometric_desc">Impronta digitale con chiave hardware AndroidKeyStore</string>
+    <string name="settings_biometric_unavailable">Biometria non disponibile o non configurata sul dispositivo</string>
+    <string name="settings_autolock_title">Blocco automatico</string>
+    <string name="settings_autolock_desc">Blocca CASSA FORTE automaticamente dopo inattività</string>
+    <string name="settings_autolock_timeout_label">Tempo di inattività</string>
+    <string name="settings_autolock_30s">30 sec</string>
+    <string name="settings_autolock_1m">1 min</string>
+    <string name="settings_autolock_5m">5 min</string>
+    <string name="settings_change_pin_title">Cambia PIN personale</string>
+    <string name="settings_change_pin_desc">Richiede autenticazione prima della modifica</string>
+    <string name="settings_pattern_title">Sequenza grafica</string>
+    <string name="settings_pattern_desc_enabled">Attiva come metodo alternativo di sblocco</string>
+    <string name="settings_pattern_desc_disabled">Imposta una sequenza di almeno 4 punti</string>
+    <string name="settings_pattern_disable">Disattiva sequenza</string>
+    <string name="settings_lock_now">Blocca CASSA FORTE ora</string>
+    <string name="settings_clipboard_title">Pulizia appunti</string>
+    <string name="settings_clipboard_desc">Svuota automaticamente le password copiate dopo 30 secondi</string>
+    <string name="settings_section_data">Dati e Backup</string>
+    <string name="settings_backup_shortcut">Backup e ripristino</string>
+    <string name="settings_backup_shortcut_desc">Gestisci esportazione cifrata e recupero</string>
+    <string name="settings_phase_badge">Anteprima</string>
+    <string name="settings_version_footer">CASSA FORTE • v1.0</string>
+
+    <!-- Backup e Ripristino -->
+    <string name="backup_title">Backup e ripristino</string>
+    <string name="backup_hero_title">Proteggi i tuoi accessi</string>
+    <string name="backup_hero_subtitle">Interfaccia pronta per esportazione e ripristino cifrato nelle prossime fasi di sviluppo.</string>
+    <string name="backup_status_label">Stato ultimo backup</string>
+    <string name="backup_status_value">Nessun backup reale attivo (Modalità anteprima)</string>
+    <string name="backup_create_title">Crea backup locale</string>
+    <string name="backup_create_desc">Esporta un archivio protetto delle credenziali salvate</string>
+    <string name="backup_create_button">Esporta backup</string>
+    <string name="backup_restore_title">Ripristina da file</string>
+    <string name="backup_restore_desc">Importa un archivio .vault esistente sul dispositivo</string>
+    <string name="backup_restore_button">Seleziona file</string>
+    <string name="backup_auto_title">Promemoria backup periodico</string>
+    <string name="backup_auto_desc">Ricorda ogni settimana di salvare una copia di sicurezza</string>
+    <string name="backup_preview_snackbar">Funzione dimostrativa: il backup reale verrà collegato nella fase dedicata.</string>
+
+    <!-- Icone Personalizzate -->
+    <string name="icon_source_section_title">Icona della credenziale</string>
+    <string name="icon_source_builtin">Predefinita</string>
+    <string name="icon_source_icon_pack">Pacchetti icone</string>
+    <string name="icon_source_installed_app">App installata</string>
+    <string name="icon_current_builtin">Icona integrata • %1$s</string>
+    <string name="icon_current_gallery">Icona personalizzata</string>
+    <string name="icon_current_app">App • %1$s</string>
+    <string name="icon_current_icon_pack">Pacchetto • %1$s</string>
+    <string name="icon_replace_button">Sostituisci</string>
+    <string name="icon_remove_button">Rimuovi</string>
+    <string name="icon_picker_sheet_title">Scegli icona da un\'app</string>
+    <string name="icon_picker_search_placeholder">Cerca app installata…</string>
+    <string name="icon_picker_empty">Nessuna app trovata</string>
+    <string name="icon_picker_loading">Caricamento app installate…</string>
+    <string name="icon_pack_sheet_title">Pacchetti icone</string>
+    <string name="icon_pack_search_placeholder">Cerca pacchetto icone…</string>
+    <string name="icon_pack_icons_search_placeholder">Cerca icona nel pacchetto…</string>
+    <string name="icon_pack_loading">Ricerca pacchetti icone…</string>
+    <string name="icon_pack_entries_loading">Caricamento icone del pacchetto…</string>
+    <string name="icon_pack_empty">Nessun pacchetto icone trovato sul dispositivo.</string>
+    <string name="icon_pack_empty_hint">Sono supportati i pacchetti icone standard per launcher Android (Nova, ADW, Apex, Lawnchair).</string>
+    <string name="icon_pack_entries_empty">Nessuna icona accessibile in questo pacchetto.</string>
+    <string name="icon_pack_entries_incompatible">Questo pacchetto non espone le proprie icone in un formato standard compatibile.</string>
+    <string name="icon_pack_preview_apply">Usa icona</string>
+    <string name="icon_pack_compatible_badge">Compatibile</string>
+    <string name="icon_pack_limited_badge">Non accessibile</string>
+    <string name="icon_pack_back_to_packs">Torna ai pacchetti</string>
+    <string name="icon_error_loading_image">Impossibile elaborare l\'icona selezionata.</string>
+    <string name="icon_detail_change_hint">Tocca per cambiare icona</string>
+    <string name="icon_sheet_manage_title">Gestisci icona</string>
+
+    <!-- Autenticazione e Configurazione Iniziale -->
+    <string name="auth_setup_title">Proteggi CASSA FORTE</string>
+    <string name="auth_setup_subtitle">Configurazione obbligatoria: imposta un PIN personale di almeno 4 cifre per proteggere l\'accesso e la chiave di cifratura.</string>
+    <string name="auth_setup_step_create_pin">Crea il PIN personale (min. 4 cifre)</string>
+    <string name="auth_setup_step_confirm_pin">Conferma il PIN personale</string>
+    <string name="auth_setup_pin_mismatch">I due PIN non coincidono. Riprova.</string>
+    <string name="auth_setup_pin_too_short">Il PIN deve contenere almeno 4 cifre.</string>
+    <string name="auth_setup_optional_title">Metodi aggiuntivi (opzionali)</string>
+    <string name="auth_setup_optional_subtitle">Puoi aggiungere subito la sequenza grafica o l\'impronta digitale, oppure configurarli in seguito dalle Impostazioni.</string>
+    <string name="auth_setup_enable_pattern">Aggiungi sequenza grafica</string>
+    <string name="auth_setup_pattern_configured">Sequenza grafica configurata</string>
+    <string name="auth_setup_enable_biometric">Abilita impronta digitale</string>
+    <string name="auth_setup_biometric_ready">Impronta digitale pronta</string>
+    <string name="auth_setup_enable_recovery">Genera chiave di recupero (consigliata)</string>
+    <string name="auth_setup_recovery_ready">Chiave di recupero generata e pronta</string>
+    <string name="auth_setup_finish_button">Completa e apri CASSA FORTE</string>
+    <string name="auth_setup_continue_button">Continua</string>
+    <string name="auth_setup_back_step">Indietro</string>
+
+    <string name="auth_lock_title">CASSA FORTE è bloccata</string>
+    <string name="auth_lock_subtitle_pin">Inserisci il PIN personale per sbloccare</string>
+    <string name="auth_lock_subtitle_pattern">Traccia la tua sequenza grafica</string>
+    <string name="auth_lock_method_pin">PIN</string>
+    <string name="auth_lock_method_pattern">Sequenza</string>
+    <string name="auth_lock_use_biometric">Sblocca con impronta</string>
+    <string name="auth_biometric_prompt_title">Sblocca CASSA FORTE</string>
+    <string name="auth_biometric_prompt_subtitle">Verifica la tua identità con l\'impronta digitale</string>
+    <string name="auth_biometric_enroll_title">Attiva impronta digitale</string>
+    <string name="auth_biometric_enroll_subtitle">Conferma con l\'impronta per proteggere la chiave di sblocco</string>
+    <string name="auth_biometric_negative_pin">Usa PIN di riserva</string>
+    <string name="auth_biometric_negative_cancel">Annulla</string>
+    <string name="auth_error_wrong_pin">PIN non corretto. Riprova.</string>
+    <string name="auth_error_wrong_pattern">Sequenza non corretta. Riprova.</string>
+    <string name="auth_error_pattern_short">Collega almeno 4 punti.</string>
+    <string name="auth_error_biometric_failed">Autenticazione biometrica non riuscita. Usa il PIN di riserva.</string>
+    <string name="auth_lockout_message">Troppi tentativi errati. Riprova tra %1$d s.</string>
+
+    <string name="auth_verify_title">Verifica identità</string>
+    <string name="auth_verify_subtitle">Autenticati prima di modificare le impostazioni di sicurezza</string>
+    <string name="auth_change_pin_new_title">Nuovo PIN personale</string>
+    <string name="auth_change_pin_confirm_title">Conferma nuovo PIN</string>
+    <string name="auth_change_pin_success">PIN aggiornato con successo</string>
+    <string name="auth_pattern_setup_title">Imposta sequenza grafica</string>
+    <string name="auth_pattern_confirm_title">Conferma sequenza grafica</string>
+    <string name="auth_pattern_mismatch">Le sequenze non coincidono. Riprova.</string>
+    <string name="auth_pattern_saved">Sequenza grafica aggiornata</string>
+    <string name="auth_pattern_disabled_msg">Sequenza grafica disattivata</string>
+
+    <!-- Chiave di Recupero e Perdita Chiavi -->
+    <string name="settings_recovery_key_title">Chiave di recupero</string>
+    <string name="settings_recovery_key_desc_configured">Configurata • Genera una nuova chiave per emergenze</string>
+    <string name="settings_recovery_key_desc_empty">Crea una chiave offline per recuperare la cassaforte</string>
+    <string name="recovery_key_dialog_title">La tua chiave di recupero</string>
+    <string name="recovery_key_dialog_warning">Conserva questo codice in un luogo fisico sicuro e offline. Se dimentichi il PIN o perdi le chiavi del dispositivo, è l\'unico modo per recuperare le credenziali senza backup.</string>
+    <string name="recovery_key_copy_button">Copia chiave</string>
+    <string name="recovery_key_copied">Chiave di recupero copiata negli appunti</string>
+    <string name="recovery_key_done_button">L\'ho salvata al sicuro</string>
+
+    <string name="lock_keystore_broken_banner">Chiave di sicurezza del dispositivo non disponibile. Usa la chiave di recupero oppure ripristina un backup cifrato.</string>
+    <string name="lock_access_help_button">Chiave o PIN dimenticati?</string>
+    <string name="lock_recovery_sheet_title">Recupero accesso CASSA FORTE</string>
+    <string name="lock_recovery_sheet_subtitle">Se hai perso il PIN o la chiave del dispositivo, puoi recuperare l\'accesso senza scorciatoie crittografiche:</string>
+    <string name="lock_recover_with_code_title">Usa chiave di recupero</string>
+    <string name="lock_recover_with_code_desc">Inserisci il codice da 24 caratteri e imposta un nuovo PIN</string>
+    <string name="lock_recover_backup_title">Ripristina da backup cifrato</string>
+    <string name="lock_recover_backup_desc">Importa un file di backup protetto da password in un nuovo archivio</string>
+    <string name="lock_reset_vault_title">Reinizializza archivio</string>
+    <string name="lock_reset_vault_desc">Elimina l\'archivio cifrato inaccessibile e riparti da zero</string>
+    <string name="recovery_code_label">Chiave di recupero (24 caratteri)</string>
+    <string name="recovery_code_placeholder">XXXX-XXXX-XXXX-XXXX-XXXX-XXXX</string>
+    <string name="recovery_new_pin_label">Nuovo PIN (min. 4 cifre)</string>
+    <string name="recovery_confirm_pin_label">Conferma nuovo PIN</string>
+    <string name="recovery_submit_button">Recupera e sblocca</string>
+    <string name="recovery_error_invalid_code">Chiave di recupero non valida o non corrispondente.</string>
+    <string name="recovery_error_pin_invalid">Inserisci e conferma un nuovo PIN valido di almeno 4 cifre.</string>
+    <string name="recovery_not_configured">Nessuna chiave di recupero configurata per questa cassaforte.</string>
+    <string name="reset_vault_confirm_title">Eliminare definitivamente i dati?</string>
+    <string name="reset_vault_confirm_body">Senza chiave di recupero o backup cifrato, le credenziali salvate non possono essere decifrate. Questa operazione cancellerà l\'archivio locale e le chiavi.</string>
+    <string name="reset_vault_confirm_button">Cancella e reinizializza</string>
+
+    <!-- Backup e Ripristino Cifrato Reale -->
+    <string name="backup_status_never">Nessun backup cifrato esportato</string>
+    <string name="backup_status_last">Ultimo backup cifrato: %1$s</string>
+    <string name="backup_hero_subtitle_real">Esportazione locale AES-256-GCM protetta da password dedicata, senza servizi cloud.</string>
+    <string name="backup_export_dialog_title">Proteggi il file di backup</string>
+    <string name="backup_export_dialog_desc">Scegli una password dedicata (min. 8 caratteri) per cifrare il file .vault. Non verrà salvata sul dispositivo.</string>
+    <string name="backup_restore_dialog_title">Decifra backup .vault</string>
+    <string name="backup_restore_dialog_desc">Inserisci la password usata per cifrare questo file di backup.</string>
+    <string name="backup_password_label">Password backup</string>
+    <string name="backup_password_confirm_label">Conferma password backup</string>
+    <string name="backup_replace_existing_label">Sostituisci le credenziali attuali</string>
+    <string name="backup_replace_existing_desc">Se disattivato, unisce le nuove credenziali all\'archivio esistente</string>
+    <string name="backup_password_too_short">La password di backup deve avere almeno 8 caratteri.</string>
+    <string name="backup_password_mismatch">Le password di backup non coincidono.</string>
+    <string name="backup_export_success">Backup cifrato esportato (%1$d credenziali).</string>
+    <string name="backup_restore_success">Ripristino completato: %1$d credenziali importate.</string>
+    <string name="backup_error_wrong_password">Password errata o file di backup danneggiato.</string>
+    <string name="backup_error_io">Impossibile leggere o scrivere il file selezionato.</string>
+    <string name="backup_error_empty">Nessuna credenziale da esportare.</string>
+    <string name="backup_restore_set_pin_title">Imposta nuovo PIN della cassaforte</string>
+    <string name="backup_restore_set_pin_desc">Il backup è stato verificato. Scegli il nuovo PIN personale per proteggere l\'archivio ripristinato.</string>
+    <string name="backup_select_file_button">Scegli file .vault</string>
+
+    <!-- Esportazione CSV (in chiaro) -->
+    <string name="csv_export_card_title">Esporta in CSV (in chiaro)</string>
+    <string name="csv_export_card_desc">Genera un file UTF-8 compatibile con fogli di calcolo, scegliendo tutte le credenziali o solo quelle selezionate.</string>
+    <string name="csv_export_badge_plaintext">In chiaro</string>
+    <string name="csv_export_button">Esporta CSV</string>
+    <string name="csv_dialog_title">Esportazione CSV</string>
+    <string name="csv_dialog_scope_all">Tutte (%1$d)</string>
+    <string name="csv_dialog_scope_selected">Selezionate (%1$d)</string>
+    <string name="csv_dialog_select_all">Seleziona tutte</string>
+    <string name="csv_dialog_deselect_all">Deseleziona tutte</string>
+    <string name="csv_dialog_warning_title">Attenzione: password non cifrate</string>
+    <string name="csv_dialog_warning_body">Il file CSV esportato conterrà tutte le password in chiaro, leggibili da chiunque abbia accesso al file o alle cartelle di destinazione. I dati originali salvati in CASSA FORTE resteranno invariati e cifrati.</string>
+    <string name="csv_dialog_confirm_checkbox">Confermo di voler esportare le password in chiaro su file CSV</string>
+    <string name="csv_dialog_choose_destination">Scegli destinazione (.csv)</string>
+    <string name="csv_error_none_selected">Seleziona almeno una credenziale da esportare.</string>
+    <string name="csv_error_confirmation_required">Spunta la conferma esplicita prima di procedere.</string>
+    <string name="csv_error_vault_locked">Sblocca CASSA FORTE prima di esportare le credenziali.</string>
+    <string name="csv_export_success_title">Esportazione CSV completata</string>
+    <string name="csv_export_success_body">Esportate %1$d credenziali in formato CSV UTF-8. I dati originali in CASSA FORTE non sono stati modificati. Ricorda di custodire o eliminare il file dopo l\'uso.</string>
+    <string name="csv_export_success_snackbar">Esportazione CSV completata (%1$d credenziali).</string>
+    <string name="csv_export_done_button">Ho capito</string>
+
+    <!-- Anteprima Ripristino backup & Importazione CSV -->
+    <string name="restore_preview_title">Anteprima backup cifrato</string>
+    <string name="restore_integrity_verified_badge">Integrità verificata • AES-256-GCM + SHA-256</string>
+    <string name="restore_meta_date">Creato il %1$s</string>
+    <string name="restore_meta_counts">%1$d credenziali • %2$d icone personalizzate</string>
+    <string name="restore_meta_categories">Categorie: %1$s</string>
+    <string name="restore_duplicates_found">%1$d duplicati rilevati • %2$d nuove credenziali</string>
+    <string name="restore_no_duplicates">Nessun duplicato rilevato • %1$d nuove credenziali</string>
+    <string name="restore_mode_label">Modalità di ripristino</string>
+    <string name="restore_mode_add_skip">Aggiungi e salta duplicati</string>
+    <string name="restore_mode_add_skip_desc">Mantiene i dati attuali e aggiunge solo le voci nuove</string>
+    <string name="restore_mode_add_overwrite">Aggiungi e aggiorna duplicati</string>
+    <string name="restore_mode_add_overwrite_desc">Aggiunge le nuove voci e aggiorna quelle con stesso servizio e username</string>
+    <string name="restore_mode_replace">Sostituisci tutto l\'archivio</string>
+    <string name="restore_mode_replace_desc">Sostituisce l\'archivio attuale con i contenuti del backup</string>
+    <string name="restore_confirm_button">Ripristina ora</string>
+    <string name="restore_badge_duplicate">Duplicato</string>
+    <string name="restore_badge_new">Nuova</string>
+    <string name="restore_badge_has_icon">Icona personalizzata</string>
+    <string name="backup_error_integrity">Verifica integrità fallita: il file di backup potrebbe essere alterato o danneggiato. I dati attuali non sono stati toccati.</string>
+    <string name="backup_error_invalid_format">Il file selezionato non è un archivio di backup valido. I dati attuali sono intatti.</string>
+
+    <string name="csv_import_card_title">Importa da CSV</string>
+    <string name="csv_import_card_desc">Importa credenziali da un file CSV esterno (esportazione non cifrata senza icone personalizzate).</string>
+    <string name="csv_import_button">Seleziona CSV</string>
+    <string name="csv_import_preview_title">Anteprima importazione CSV</string>
+    <string name="csv_import_insecure_warning_title">Avviso: il CSV non è un formato sicuro</string>
+    <string name="csv_import_insecure_warning_body">I file CSV non sono cifrati né autenticati crittograficamente. Verifica i dati prima di importare: CASSA FORTE li cifrerà nel database locale, ma dovresti eliminare il CSV originale dopo l\'uso.</string>
+    <string name="csv_import_skipped_rows">%1$d righe incomplete ignorate</string>
+    <string name="csv_import_confirm_checkbox">Confermo di aver verificato il file CSV e di volerlo importare</string>
+    <string name="csv_import_confirm_button">Importa e cifra</string>
+    <string name="csv_import_success">Importate %1$d credenziali da CSV nel database cifrato.</string>
+    <string name="csv_import_error_empty">Nessuna credenziale valida trovata nel file CSV. I dati attuali sono intatti.</string>
+
+    <!-- Personalizzazione Colori e Selettore -->
+    <string name="custom_theme_editing_target">Palette in modifica</string>
+    <string name="custom_theme_target_light">Tema chiaro</string>
+    <string name="custom_theme_target_dark">Tema scuro</string>
+    <string name="custom_theme_presets_label">Palette preimpostate (modificabili)</string>
+    <string name="custom_theme_preset_original">Minimalista</string>
+    <string name="custom_theme_preset_navy">Grafite Blu</string>
+    <string name="custom_theme_preset_sage">Salvia</string>
+    <string name="custom_theme_preset_sand">Sabbia</string>
+    <string name="custom_theme_colors_title">Personalizzazione colori</string>
+    <string name="custom_theme_preview_title">Anteprima in tempo reale</string>
+    <string name="custom_theme_preview_service">Banca Intesa</string>
+    <string name="custom_theme_preview_user">luca.moretti • Finanza</string>
+    <string name="custom_theme_preview_primary_btn">Pulsante principale</string>
+    <string name="custom_theme_preview_selected_btn">Selezionato</string>
+    <string name="custom_theme_preview_input_hint">Campo di testo</string>
+    <string name="custom_theme_reset_all">Ripristina tema originale</string>
+    <string name="custom_theme_reset_all_done">Tema originale ripristinato</string>
+    <string name="custom_theme_contrast_warning_title">Contrasto ridotto (%1$.1f:1)</string>
+    <string name="custom_theme_contrast_warning_body">%1$s potrebbe risultare poco leggibile. Puoi comunque mantenerlo o applicare il suggerimento (%2$s).</string>
+    <string name="custom_theme_apply_suggestion">Usa colore consigliato</string>
+
+    <string name="color_slot_primary_button">Colore principale dei pulsanti</string>
+    <string name="color_slot_secondary">Colore secondario</string>
+    <string name="color_slot_primary_text">Colore del testo principale</string>
+    <string name="color_slot_secondary_text">Colore del testo secondario</string>
+    <string name="color_slot_selected_button">Colore dei pulsanti selezionati</string>
+    <string name="color_slot_selected_button_text">Colore del testo dei pulsanti selezionati</string>
+    <string name="color_slot_border">Colore dei bordi</string>
+    <string name="color_slot_icon">Colore delle icone</string>
+    <string name="color_slot_background">Colore dello sfondo principale</string>
+    <string name="color_slot_surface">Colore delle superfici e degli elementi secondari</string>
+
+    <string name="color_pair_primary_text_bg">Testo principale su sfondo</string>
+    <string name="color_pair_primary_text_surface">Testo principale su superficie</string>
+    <string name="color_pair_secondary_text_bg">Testo secondario su sfondo</string>
+    <string name="color_pair_secondary_text_surface">Testo secondario su superficie</string>
+    <string name="color_pair_selected_btn">Testo su pulsante selezionato</string>
+    <string name="color_pair_icon_bg">Icone su sfondo e superfici</string>
+
+    <string name="color_picker_title">Scegli colore</string>
+    <string name="color_picker_hex_label">Codice HEX</string>
+    <string name="color_picker_hex_invalid">Inserisci un codice HEX valido (es. #1F2937)</string>
+    <string name="color_picker_hue_label">Tonalità</string>
+    <string name="color_picker_sv_label">Saturazione e luminosità</string>
+    <string name="color_picker_reset_single">Ripristina questo colore</string>
+    <string name="color_picker_apply">Applica colore</string>
+
+    <string name="cd_backspace">Cancella cifra</string>
+    <string name="cd_confirm_pin">Conferma PIN</string>
+
+    <!-- Categorie -->
+    <string name="category_finance">Finanza</string>
+    <string name="category_work">Lavoro</string>
+    <string name="category_social">Social</string>
+    <string name="category_shopping">Acquisti</string>
+    <string name="category_personal">Personale</string>
+    <string name="category_other">Altro</string>
+</resources>

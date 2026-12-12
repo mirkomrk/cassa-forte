@@ -1,0 +1,240 @@
+package com.example
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.example.data.DataStoreAppPreferencesRepository
+import com.example.data.InMemoryAppPreferencesRepository
+import com.example.data.security.VaultAuthRepository
+import com.example.data.security.VaultSessionManager
+import com.example.model.CustomThemePalette
+import com.example.model.ThemeColorSlot
+import com.example.model.ThemePreference
+import com.example.model.ThemePresets
+import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.toMaterialColorScheme
+import com.example.ui.viewmodel.SettingsViewModel
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class VaultThemeCustomizationTest {
+
+  @get:Rule val tempFolder = TemporaryFolder()
+
+  private val testDispatcher = StandardTestDispatcher()
+
+  @Before
+  fun setUp() {
+    Dispatchers.setMain(testDispatcher)
+  }
+
+  @After
+  fun tearDown() {
+    Dispatchers.resetMain()
+  }
+
+  @Test
+  fun `DataStoreAppPreferencesRepository persists light and dark palettes independently across restarts`() =
+    runTest(testDispatcher) {
+      val prefsFile = File(tempFolder.root, "cassaforte_appearance_test.preferences_pb")
+
+      val scope1 = CoroutineScope(SupervisorJob() + testDispatcher)
+      val dataStore1 =
+        PreferenceDataStoreFactory.create(
+          scope = scope1,
+          produceFile = { prefsFile },
+        )
+      val repo1 = DataStoreAppPreferencesRepository(dataStore = dataStore1, ioDispatcher = testDispatcher)
+      repo1.awaitLoaded()
+
+      repo1.setThemePreference(ThemePreference.DARK)
+      repo1.setDynamicColorEnabled(false)
+
+      // Customize all 10 slots for Light palette
+      val customLight =
+        CustomThemePalette(
+          primaryButtonArgb = 0xFF1A2B3C,
+          secondaryArgb = 0xFF2B3C4D,
+          primaryTextArgb = 0xFF0A0B0C,
+          secondaryTextArgb = 0xFF3C4D5E,
+          selectedButtonArgb = 0xFF4D5E6F,
+          selectedButtonTextArgb = 0xFFFFFFFF,
+          borderArgb = 0xFFBAC0C8,
+          iconArgb = 0xFF1E293B,
+          backgroundArgb = 0xFFF2F4F8,
+          surfaceArgb = 0xFFFEFEFE,
+        )
+      repo1.setPalette(isDark = false, palette = customLight)
+
+      // Customize Dark palette independently on a subset of slots
+      repo1.updatePaletteColor(isDark = true, slot = ThemeColorSlot.BACKGROUND, argb = 0xFF050608)
+      repo1.updatePaletteColor(isDark = true, slot = ThemeColorSlot.PRIMARY_BUTTON, argb = 0xFF60A5FA)
+      repo1.flush()
+      scope1.cancel()
+
+      // Re-open on a fresh repository + DataStore instance pointing at the same file
+      val scope2 = CoroutineScope(SupervisorJob() + testDispatcher)
+      val dataStore2 =
+        PreferenceDataStoreFactory.create(
+          scope = scope2,
+          produceFile = { prefsFile },
+        )
+      val repo2 = DataStoreAppPreferencesRepository(dataStore = dataStore2, ioDispatcher = testDispatcher)
+      repo2.awaitLoaded()
+
+      assertEquals(ThemePreference.DARK, repo2.themePreference.value)
+      assertFalse(repo2.dynamicColorEnabled.value)
+      assertEquals(customLight, repo2.lightPalette.value)
+      assertEquals(0xFF050608L, repo2.darkPalette.value.backgroundArgb)
+      assertEquals(0xFF60A5FAL, repo2.darkPalette.value.primaryButtonArgb)
+      // Untouched dark slots retain DEFAULT_DARK values
+      assertEquals(
+        CustomThemePalette.DEFAULT_DARK.surfaceArgb,
+        repo2.darkPalette.value.surfaceArgb,
+      )
+      scope2.cancel()
+    }
+
+  @Test
+  fun `ThemeContrastChecker detects low contrast and suggests accessible color without blocking`() {
+    val defaultAudit = ThemeContrastChecker.auditPalette(CustomThemePalette.DEFAULT_LIGHT)
+    assertTrue("Default light palette should pass contrast checks", defaultAudit.isEmpty())
+
+    val defaultDarkAudit = ThemeContrastChecker.auditPalette(CustomThemePalette.DEFAULT_DARK)
+    assertTrue("Default dark palette should pass contrast checks", defaultDarkAudit.isEmpty())
+
+    // Intentionally set very light gray text on white background -> low contrast warning
+    val lowContrastPalette =
+      CustomThemePalette.DEFAULT_LIGHT.withColor(ThemeColorSlot.PRIMARY_TEXT, 0xFFCCCCCCL)
+    val warning =
+      ThemeContrastChecker.warningForSlot(
+        slot = ThemeColorSlot.PRIMARY_TEXT,
+        candidateArgb = 0xFFCCCCCCL,
+        palette = lowContrastPalette,
+      )
+    assertNotNull(warning)
+    assertTrue(warning!!.contrastRatio < ThemeContrastChecker.MIN_TEXT_CONTRAST)
+
+    val suggestedRatio =
+      ThemeContrastChecker.contrastRatio(warning.suggestedArgb, lowContrastPalette.backgroundArgb)
+    assertTrue(
+      "Suggested color must restore accessible contrast, was $suggestedRatio",
+      suggestedRatio >= ThemeContrastChecker.MIN_TEXT_CONTRAST,
+    )
+  }
+
+  @Test
+  fun `ThemeContrastChecker HEX and HSL helpers roundtrip cleanly`() {
+    assertEquals("#1E3A5F", ThemeContrastChecker.formatHex(0xFF1E3A5FL))
+    assertEquals(0xFF1E3A5FL, ThemeContrastChecker.parseHexOrNull("#1e3a5f"))
+    assertEquals(0xFF1E3A5FL, ThemeContrastChecker.parseHexOrNull("1E3A5F"))
+    assertNull(ThemeContrastChecker.parseHexOrNull("#12345"))
+    assertNull(ThemeContrastChecker.parseHexOrNull("ZZZZZZ"))
+
+    val original = 0xFF2E6F5EL
+    val hsl = ThemeContrastChecker.argbToHsl(original)
+    val roundtripped = ThemeContrastChecker.hslToArgb(hsl[0], hsl[1], hsl[2])
+    val rDiff = kotlin.math.abs(((original shr 16) and 0xFF) - ((roundtripped shr 16) and 0xFF))
+    val gDiff = kotlin.math.abs(((original shr 8) and 0xFF) - ((roundtripped shr 8) and 0xFF))
+    val bDiff = kotlin.math.abs((original and 0xFF) - (roundtripped and 0xFF))
+    assertTrue(rDiff <= 2 && gDiff <= 2 && bDiff <= 2)
+  }
+
+  @Test
+  fun `SettingsViewModel edits light and dark palettes independently, emits warnings, and resets`() =
+    runTest(testDispatcher) {
+      val prefsRepo = InMemoryAppPreferencesRepository()
+      prefsRepo.setDynamicColorEnabled(true)
+
+      val authRepo = VaultAuthRepository(storage = com.example.data.security.InMemoryAuthStorage(), pbkdf2Iterations = 1_000)
+      val sessionManager = VaultSessionManager(authRepository = authRepo)
+      val viewModel = SettingsViewModel(prefsRepo, authRepo, sessionManager)
+
+      // Start in Light editing mode
+      viewModel.onEditingDarkPaletteChanged(false)
+      val navyPreset = ThemePresets.ALL.first { it.id == "navy" }
+      viewModel.onApplyPreset(navyPreset)
+      advanceUntilIdle()
+
+      // Applying a custom palette disables Android dynamic color so customizations take effect immediately
+      assertFalse(prefsRepo.dynamicColorEnabled.value)
+      assertEquals(navyPreset.lightPalette, prefsRepo.lightPalette.value)
+      assertEquals(CustomThemePalette.DEFAULT_DARK, prefsRepo.darkPalette.value)
+
+      // Allow user to deliberately pick a low-contrast color; warning is emitted cleanly
+      viewModel.onUpdatePaletteColor(ThemeColorSlot.PRIMARY_TEXT, 0xFFEAEAEAL)
+      advanceUntilIdle()
+      assertEquals(0xFFEAEAEAL, prefsRepo.lightPalette.value.primaryTextArgb)
+
+      val currentState = viewModel.uiState.first { it.lightPalette.primaryTextArgb == 0xFFEAEAEAL }
+      assertTrue(currentState.contrastWarnings.any { it.slotToFix == ThemeColorSlot.PRIMARY_TEXT })
+
+      // Apply suggested accessible color
+      val textWarning =
+        currentState.contrastWarnings.first { it.slotToFix == ThemeColorSlot.PRIMARY_TEXT }
+      viewModel.onApplyContrastSuggestion(textWarning)
+      advanceUntilIdle()
+      assertTrue(
+        ThemeContrastChecker.contrastRatio(
+          prefsRepo.lightPalette.value.primaryTextArgb,
+          prefsRepo.lightPalette.value.backgroundArgb,
+        ) >= ThemeContrastChecker.MIN_TEXT_CONTRAST,
+      )
+
+      // Switch to Dark mode editing and customize independently
+      viewModel.onEditingDarkPaletteChanged(true)
+      viewModel.onUpdatePaletteColor(ThemeColorSlot.SURFACE, 0xFF1B2432L)
+      advanceUntilIdle()
+      assertEquals(0xFF1B2432L, prefsRepo.darkPalette.value.surfaceArgb)
+
+      // Reset single color back to default dark
+      viewModel.onResetSinglePaletteColor(ThemeColorSlot.SURFACE)
+      advanceUntilIdle()
+      assertEquals(CustomThemePalette.DEFAULT_DARK.surfaceArgb, prefsRepo.darkPalette.value.surfaceArgb)
+
+      // Full reset restores both Light & Dark defaults
+      viewModel.onResetFullPalette()
+      advanceUntilIdle()
+      assertEquals(CustomThemePalette.DEFAULT_LIGHT, prefsRepo.lightPalette.value)
+      assertEquals(CustomThemePalette.DEFAULT_DARK, prefsRepo.darkPalette.value)
+    }
+
+  @Test
+  fun `CustomThemePalette maps cleanly to Material3 ColorScheme`() {
+    val preset = ThemePresets.ALL.first { it.id == "sage" }
+    val lightScheme = preset.lightPalette.toMaterialColorScheme(isDark = false)
+    val darkScheme = preset.darkPalette.toMaterialColorScheme(isDark = true)
+
+    assertEquals(preset.lightPalette.primaryButtonArgb, lightScheme.primary.toArgbLong())
+    assertEquals(preset.lightPalette.backgroundArgb, lightScheme.background.toArgbLong())
+    assertEquals(preset.darkPalette.surfaceArgb, darkScheme.surface.toArgbLong())
+    assertEquals(preset.darkPalette.borderArgb, darkScheme.outline.toArgbLong())
+  }
+
+  private fun androidx.compose.ui.graphics.Color.toArgbLong(): Long {
+    val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255).toLong()
+    val r = (red * 255f + 0.5f).toInt().coerceIn(0, 255).toLong()
+    val g = (green * 255f + 0.5f).toInt().coerceIn(0, 255).toLong()
+    val b = (blue * 255f + 0.5f).toInt().coerceIn(0, 255).toLong()
+    return (a shl 24) or (r shl 16) or (g shl 8) or b
+  }
+}
