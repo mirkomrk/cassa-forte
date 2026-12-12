@@ -183,11 +183,32 @@ fun KeyRecoveryDialog(
               style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
               color = customColors.primaryText,
             )
+            val hasInvalidRecoveryChars = !modalState.recoveryInvalidCharsWarning.isNullOrBlank()
+            val hasCodeError =
+              hasInvalidRecoveryChars ||
+                modalState.errorRes == R.string.recovery_error_unsupported_chars ||
+                modalState.errorRes == R.string.recovery_error_incomplete_code ||
+                modalState.errorRes == R.string.recovery_error_invalid_code
             OutlinedTextField(
               value = modalState.recoveryCodeInput,
               onValueChange = onRecoveryCodeChange,
               label = { Text(stringResource(R.string.recovery_code_label)) },
               placeholder = { Text(stringResource(R.string.recovery_code_placeholder)) },
+              isError = hasCodeError,
+              supportingText = {
+                val invalidCharsText = modalState.recoveryInvalidCharsWarning
+                Text(
+                  text =
+                    if (!invalidCharsText.isNullOrBlank()) {
+                      stringResource(R.string.recovery_error_unsupported_chars, invalidCharsText)
+                    } else {
+                      stringResource(R.string.recovery_code_helper)
+                    },
+                  color =
+                    if (!invalidCharsText.isNullOrBlank()) MaterialTheme.colorScheme.error
+                    else customColors.secondaryText,
+                )
+              },
               singleLine = true,
               shape = RoundedCornerShape(12.dp),
               colors = textFieldColors,
@@ -217,8 +238,16 @@ fun KeyRecoveryDialog(
             )
 
             modalState.errorRes?.let { errId ->
+              val formattedError =
+                when {
+                  modalState.errorArgString != null ->
+                    stringResource(errId, modalState.errorArgString)
+                  modalState.errorArgInt != null ->
+                    stringResource(errId, modalState.errorArgInt)
+                  else -> stringResource(errId)
+                }
               Text(
-                text = stringResource(errId),
+                text = formattedError,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
               )

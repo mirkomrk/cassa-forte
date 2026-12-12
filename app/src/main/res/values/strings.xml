@@ -224,9 +224,12 @@
     <string name="lock_reset_vault_desc">Elimina l\'archivio cifrato inaccessibile e riparti da zero</string>
     <string name="recovery_code_label">Chiave di recupero (24 caratteri)</string>
     <string name="recovery_code_placeholder">XXXX-XXXX-XXXX-XXXX-XXXX-XXXX</string>
+    <string name="recovery_code_helper">Caratteri ammessi: A–Z (tranne I, O) e 2–9 (tranne 0, 1). I trattini sono facoltativi.</string>
     <string name="recovery_new_pin_label">Nuovo PIN (min. 4 cifre)</string>
     <string name="recovery_confirm_pin_label">Conferma nuovo PIN</string>
     <string name="recovery_submit_button">Recupera e sblocca</string>
+    <string name="recovery_error_unsupported_chars">Caratteri non ammessi: %1$s. Cifre 0, 1 e lettere I, O non sono mai usate per evitare confusioni.</string>
+    <string name="recovery_error_incomplete_code">Inserisci tutti i 24 caratteri validi della chiave (%1$d/24).</string>
     <string name="recovery_error_invalid_code">Chiave di recupero non valida o non corrispondente.</string>
     <string name="recovery_error_pin_invalid">Inserisci e conferma un nuovo PIN valido di almeno 4 cifre.</string>
     <string name="recovery_not_configured">Nessuna chiave di recupero configurata per questa cassaforte.</string>

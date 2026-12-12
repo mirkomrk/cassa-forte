@@ -50,10 +50,13 @@ enum class KeyRecoveryStage {
 data class KeyRecoveryModalState(
   val stage: KeyRecoveryStage = KeyRecoveryStage.MENU,
   val recoveryCodeInput: String = "",
+  val recoveryInvalidCharsWarning: String? = null,
   val backupPasswordInput: String = "",
   val newPinInput: String = "",
   val confirmPinInput: String = "",
   val errorRes: Int? = null,
+  val errorArgString: String? = null,
+  val errorArgInt: Int? = null,
   val isBusy: Boolean = false,
 )
 
@@ -520,9 +523,18 @@ class AuthViewModel(
   }
 
   fun onRecoveryCodeInputChange(value: String) {
+    val invalidChars = VaultCryptoEngine.findInvalidRecoveryChars(value)
     _lockState.update { current ->
       current.copy(
-        recoveryModal = current.recoveryModal?.copy(recoveryCodeInput = value, errorRes = null)
+        recoveryModal =
+          current.recoveryModal?.copy(
+            recoveryCodeInput = value,
+            recoveryInvalidCharsWarning =
+              invalidChars.takeIf { it.isNotEmpty() }?.joinToString(", "),
+            errorRes = null,
+            errorArgString = null,
+            errorArgInt = null,
+          )
       )
     }
   }
@@ -531,7 +543,13 @@ class AuthViewModel(
     val digitsOnly = value.filter { it.isDigit() }.take(MAX_PIN_LENGTH)
     _lockState.update { current ->
       current.copy(
-        recoveryModal = current.recoveryModal?.copy(newPinInput = digitsOnly, errorRes = null)
+        recoveryModal =
+          current.recoveryModal?.copy(
+            newPinInput = digitsOnly,
+            errorRes = null,
+            errorArgString = null,
+            errorArgInt = null,
+          )
       )
     }
   }
@@ -540,7 +558,13 @@ class AuthViewModel(
     val digitsOnly = value.filter { it.isDigit() }.take(MAX_PIN_LENGTH)
     _lockState.update { current ->
       current.copy(
-        recoveryModal = current.recoveryModal?.copy(confirmPinInput = digitsOnly, errorRes = null)
+        recoveryModal =
+          current.recoveryModal?.copy(
+            confirmPinInput = digitsOnly,
+            errorRes = null,
+            errorArgString = null,
+            errorArgInt = null,
+          )
       )
     }
   }
@@ -548,9 +572,45 @@ class AuthViewModel(
   fun submitRecoveryWithCode() {
     val modal = _lockState.value.recoveryModal ?: return
     if (modal.isBusy) return
+    val invalidChars = VaultCryptoEngine.findInvalidRecoveryChars(modal.recoveryCodeInput)
+    if (invalidChars.isNotEmpty()) {
+      _lockState.update {
+        it.copy(
+          recoveryModal =
+            modal.copy(
+              recoveryInvalidCharsWarning = invalidChars.joinToString(", "),
+              errorRes = R.string.recovery_error_unsupported_chars,
+              errorArgString = invalidChars.joinToString(", "),
+              errorArgInt = null,
+            )
+        )
+      }
+      return
+    }
+    val validCharCount = VaultCryptoEngine.countValidRecoveryChars(modal.recoveryCodeInput)
+    if (validCharCount != 24) {
+      _lockState.update {
+        it.copy(
+          recoveryModal =
+            modal.copy(
+              errorRes = R.string.recovery_error_incomplete_code,
+              errorArgString = null,
+              errorArgInt = validCharCount,
+            )
+        )
+      }
+      return
+    }
     if (modal.newPinInput.length < MIN_PIN_LENGTH || modal.newPinInput != modal.confirmPinInput) {
       _lockState.update {
-        it.copy(recoveryModal = modal.copy(errorRes = R.string.recovery_error_pin_invalid))
+        it.copy(
+          recoveryModal =
+            modal.copy(
+              errorRes = R.string.recovery_error_pin_invalid,
+              errorArgString = null,
+              errorArgInt = null,
+            )
+        )
       }
       return
     }
@@ -564,7 +624,10 @@ class AuthViewModel(
     val code = modal.recoveryCodeInput
     val pinChars = modal.newPinInput.toCharArray()
     _lockState.update {
-      it.copy(recoveryModal = modal.copy(isBusy = true, errorRes = null))
+      it.copy(
+        recoveryModal =
+          modal.copy(isBusy = true, errorRes = null, errorArgString = null, errorArgInt = null)
+      )
     }
     viewModelScope.launch {
       when (val res = authRepository.recoverWithRecoveryCode(code, pinChars)) {

@@ -19,6 +19,11 @@ android {
       (providers.gradleProperty("githubRepo").orNull ?: System.getenv("GITHUB_REPOSITORY") ?: "").trim()
     val escapedGithubRepo = githubRepo.replace("\\", "\\\\").replace("\"", "\\\"")
 
+    val allowScreenshots =
+      (providers.gradleProperty("allowScreenshots").orNull
+        ?: providers.environmentVariable("ALLOW_SCREENSHOTS").orNull
+        ?: "false").equals("true", ignoreCase = true)
+
     applicationId = "com.aistudio.vault.mrxkqp"
     minSdk = 24
     targetSdk = 36
@@ -26,6 +31,7 @@ android {
     versionName = overrideVersionName ?: "1.0.0-beta"
 
     buildConfigField("String", "GITHUB_REPOSITORY", "\"$escapedGithubRepo\"")
+    buildConfigField("boolean", "ALLOW_SCREENSHOTS", allowScreenshots.toString())
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -161,8 +167,13 @@ tasks.register<Copy>("packageCassaForteDebugApk") {
 }
 
 val releaseArtifactVersionName = android.defaultConfig.versionName ?: "1.0.0-beta"
-val releaseApkFileName = "CassaForte-v$releaseArtifactVersionName.apk"
-val releaseAabFileName = "CassaForte-v$releaseArtifactVersionName.aab"
+val releaseScreenshotMode =
+  (providers.gradleProperty("allowScreenshots").orNull
+    ?: providers.environmentVariable("ALLOW_SCREENSHOTS").orNull
+    ?: "false").equals("true", ignoreCase = true)
+val releaseApkSuffix = if (releaseScreenshotMode) "-screenshot-test" else ""
+val releaseApkFileName = "CassaForte-v$releaseArtifactVersionName$releaseApkSuffix.apk"
+val releaseAabFileName = "CassaForte-v$releaseArtifactVersionName$releaseApkSuffix.aab"
 
 tasks.register<Copy>("packageCassaForteReleaseApk") {
   dependsOn("assembleRelease")

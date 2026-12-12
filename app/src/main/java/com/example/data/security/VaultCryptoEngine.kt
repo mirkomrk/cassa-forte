@@ -45,6 +45,18 @@ object VaultCryptoEngine {
     }
   }
 
+  fun findInvalidRecoveryChars(input: String): List<Char> =
+    input
+      .uppercase()
+      .filter { ch -> ch != '-' && !ch.isWhitespace() && ch !in RECOVERY_ALPHABET }
+      .toList()
+      .distinct()
+
+  fun countValidRecoveryChars(input: String): Int =
+    input
+      .uppercase()
+      .count { ch -> ch in RECOVERY_ALPHABET }
+
   fun normalizeRecoveryCode(input: String): CharArray {
     val cleaned =
       input

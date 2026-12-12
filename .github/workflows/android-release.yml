@@ -17,12 +17,17 @@ on:
         default: "1.0.0-beta"
         type: string
       version_code:
-        description: "versionCode intero (default: 1)"
-        required: true
-        default: "1"
+        description: "versionCode intero opzionale (vuoto = usa github.run_number)"
+        required: false
+        default: ""
         type: string
       publish_release:
         description: "Pubblica GitHub Release con APK allegato (richiede Secrets di firma)"
+        required: true
+        default: false
+        type: boolean
+      allow_screenshots:
+        description: "Solo build test: disabilita FLAG_SECURE per acquisire screenshot (non pubblicabile come Release)"
         required: true
         default: false
         type: boolean
@@ -53,18 +58,37 @@ jobs:
 
       - name: Resolve version metadata
         id: version
+        env:
+          TARGET_REF: ${{ github.ref }}
+          TARGET_REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          INPUT_ALLOW_SCREENSHOTS: ${{ inputs.allow_screenshots }}
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            VER="${GITHUB_REF_NAME#v}"
-          elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            VER="${{ inputs.version_name }}"
+          if [[ "$TARGET_REF" == refs/tags/v* ]]; then
+            VER="${TARGET_REF_NAME#v}"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$INPUT_VERSION_NAME" ]]; then
+            VER="$INPUT_VERSION_NAME"
           else
             VER="1.0.0-beta"
           fi
 
-          CODE="${{ inputs.version_code }}"
-          if [[ -z "$CODE" ]]; then
-            CODE="1"
+          if [[ ! "$VER" =~ ^[0-9]+(\.[0-9]+){1,2}(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "ERRORE: versionName non valido: $VER"
+            exit 1
+          fi
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$INPUT_VERSION_CODE" ]]; then
+            if [[ ! "$INPUT_VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+              echo "ERRORE: versionCode deve essere un intero positivo: $INPUT_VERSION_CODE"
+              exit 1
+            fi
+            CODE="$INPUT_VERSION_CODE"
+          else
+            CODE="$RUN_NUMBER"
           fi
 
           if [[ "$VER" == *"-beta"* || "$VER" == *"-rc"* || "$VER" == *"-alpha"* ]]; then
@@ -75,10 +99,22 @@ jobs:
 
           if [[ "$VER" == "1.0.0-beta" ]]; then
             REL_TITLE="Cassa Forte v1.0.0 Beta"
-            REL_BODY="Prima versione beta pubblica di Cassa Forte."
+            REL_BODY="Prima versione beta pubblica di Cassa Forte (versionCode: $CODE)."
           else
             REL_TITLE="Cassa Forte v$VER"
-            REL_BODY="Release Cassa Forte v$VER"
+            REL_BODY="Release Cassa Forte v$VER (versionCode: $CODE)"
+          fi
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$INPUT_ALLOW_SCREENSHOTS" == "true" ]]; then
+            ALLOW_SS="true"
+            ARTIFACT_SUFFIX="-screenshot-test"
+            if [[ "$INPUT_PUBLISH_RELEASE" == "true" ]]; then
+              echo "ERRORE: impossibile pubblicare una Release pubblica con allow_screenshots=true."
+              exit 1
+            fi
+          else
+            ALLOW_SS="false"
+            ARTIFACT_SUFFIX=""
           fi
 
           echo "name=$VER" >> "$GITHUB_OUTPUT"
@@ -86,6 +122,8 @@ jobs:
           echo "prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
           echo "title=$REL_TITLE" >> "$GITHUB_OUTPUT"
           echo "body=$REL_BODY" >> "$GITHUB_OUTPUT"
+          echo "allow_screenshots=$ALLOW_SS" >> "$GITHUB_OUTPUT"
+          echo "artifact_suffix=$ARTIFACT_SUFFIX" >> "$GITHUB_OUTPUT"
 
       - name: Ensure Gradle wrapper is executable
         run: chmod +x ./gradlew
@@ -106,7 +144,9 @@ jobs:
       - name: Run unit tests
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: ./gradlew :app:testDebugUnitTest -PversionName="${{ steps.version.outputs.name }}" -PversionCode="${{ steps.version.outputs.code }}" --no-daemon
+          VER_NAME: ${{ steps.version.outputs.name }}
+          VER_CODE: ${{ steps.version.outputs.code }}
+        run: ./gradlew :app:testDebugUnitTest -PversionName="$VER_NAME" -PversionCode="$VER_CODE" --no-daemon
 
       - name: Check release signing secrets
         id: signing_check
@@ -114,6 +154,8 @@ jobs:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          TARGET_REF: ${{ github.ref }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
           if [ -n "$SIGNING_KEYSTORE_BASE64" ] && [ -n "$SIGNING_STORE_PASSWORD" ] && [ -n "$SIGNING_KEY_PASSWORD" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
@@ -121,7 +163,7 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "ATTENZIONE: Secrets di firma release non configurati (SIGNING_KEYSTORE_BASE64, SIGNING_STORE_PASSWORD, SIGNING_KEY_PASSWORD)."
             echo "La chiave debug non viene mai usata come release definitiva."
-            if [[ "${{ github.ref }}" == refs/tags/v* ]] || [[ "${{ inputs.publish_release }}" == "true" ]]; then
+            if [[ "$TARGET_REF" == refs/tags/v* ]] || [[ "$INPUT_PUBLISH_RELEASE" == "true" ]]; then
               echo "ERRORE: impossibile pubblicare la release senza chiave di firma release."
               exit 1
             fi
@@ -141,16 +183,23 @@ jobs:
           STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          ALLOW_SCREENSHOTS: ${{ steps.version.outputs.allow_screenshots }}
+          VER_NAME: ${{ steps.version.outputs.name }}
+          VER_CODE: ${{ steps.version.outputs.code }}
         run: |
           ./gradlew :app:packageCassaForteReleaseApk :app:packageCassaForteReleaseAab \
-            -PversionName="${{ steps.version.outputs.name }}" \
-            -PversionCode="${{ steps.version.outputs.code }}" \
+            -PversionName="$VER_NAME" \
+            -PversionCode="$VER_CODE" \
+            -PallowScreenshots="$ALLOW_SCREENSHOTS" \
             --no-daemon
 
       - name: Verify compiled Release APK exists
         if: steps.signing_check.outputs.enabled == 'true'
+        env:
+          VER_NAME: ${{ steps.version.outputs.name }}
+          ARTIFACT_SUFFIX: ${{ steps.version.outputs.artifact_suffix }}
         run: |
-          APK_PATH="app/build/outputs/release-artifacts/CassaForte-v${{ steps.version.outputs.name }}.apk"
+          APK_PATH="app/build/outputs/release-artifacts/CassaForte-v${VER_NAME}${ARTIFACT_SUFFIX}.apk"
           if [ ! -f "$APK_PATH" ]; then
             echo "ERRORE: $APK_PATH non trovato dopo la build!"
             exit 1
@@ -165,15 +214,15 @@ jobs:
         if: steps.signing_check.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: CassaForte-v${{ steps.version.outputs.name }}-release
+          name: CassaForte-v${{ steps.version.outputs.name }}${{ steps.version.outputs.artifact_suffix }}-release
           path: |
-            app/build/outputs/release-artifacts/CassaForte-v${{ steps.version.outputs.name }}.apk
-            app/build/outputs/release-artifacts/CassaForte-v${{ steps.version.outputs.name }}.aab
+            app/build/outputs/release-artifacts/CassaForte-v${{ steps.version.outputs.name }}${{ steps.version.outputs.artifact_suffix }}.apk
+            app/build/outputs/release-artifacts/CassaForte-v${{ steps.version.outputs.name }}${{ steps.version.outputs.artifact_suffix }}.aab
             app/build/outputs/mapping/release/
           if-no-files-found: error
 
       - name: Publish GitHub Release with APK asset
-        if: (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true) && steps.signing_check.outputs.enabled == 'true'
+        if: (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true) && steps.signing_check.outputs.enabled == 'true' && steps.version.outputs.allow_screenshots != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.name }}

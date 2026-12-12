@@ -374,4 +374,54 @@ class VaultAuthTest {
       session.onAppForegrounded()
       assertEquals(VaultGateState.LOCKED, session.gateState.value)
     }
+
+  @Test
+  fun `recovery code input flags unsupported chars 0 1 I O and avoids lockout penalty`() =
+    runTest(testDispatcher) {
+      val repo =
+        VaultAuthRepository(
+          storage = InMemoryAuthStorage(),
+          pbkdf2Iterations = 1_000,
+          cryptoDispatcher = testDispatcher,
+        )
+      val session = VaultSessionManager(repo)
+      val masterKey = repo.setupInitialAuth("1234".toCharArray())
+      val validCode = repo.generateAndSaveRecoveryCode(masterKey)
+      val authVm = AuthViewModel(repo, session)
+
+      authVm.openRecoveryModal()
+      authVm.selectRecoveryStage(com.example.ui.viewmodel.KeyRecoveryStage.RECOVER_WITH_CODE)
+      authVm.onRecoveryNewPinChange("5678")
+      authVm.onRecoveryConfirmPinChange("5678")
+
+      // Typing ambiguous chars (0, 1, I, O) surfaces explicit warning immediately
+      authVm.onRecoveryCodeInputChange("ABCD-EFGH-01IO-QRST-UVWX-YZ23")
+      val typedModal = authVm.lockState.value.recoveryModal
+      assertEquals("0, 1, I, O", typedModal?.recoveryInvalidCharsWarning)
+
+      // Submitting unsupported chars shows error without incrementing lockout counter
+      authVm.submitRecoveryWithCode()
+      assertEquals(
+        R.string.recovery_error_unsupported_chars,
+        authVm.lockState.value.recoveryModal?.errorRes,
+      )
+      assertEquals("0, 1, I, O", authVm.lockState.value.recoveryModal?.errorArgString)
+      assertEquals(0, repo.failedAttempts.value)
+
+      // Submitting incomplete valid code shows incomplete length error without incrementing lockout
+      authVm.onRecoveryCodeInputChange("ABCD-EFGH")
+      assertNull(authVm.lockState.value.recoveryModal?.recoveryInvalidCharsWarning)
+      authVm.submitRecoveryWithCode()
+      assertEquals(
+        R.string.recovery_error_incomplete_code,
+        authVm.lockState.value.recoveryModal?.errorRes,
+      )
+      assertEquals(8, authVm.lockState.value.recoveryModal?.errorArgInt)
+      assertEquals(0, repo.failedAttempts.value)
+
+      // Submitting the real 24-char generated code succeeds cleanly
+      authVm.onRecoveryCodeInputChange(validCode.lowercase())
+      authVm.submitRecoveryWithCode()
+      assertEquals(VaultGateState.UNLOCKED, session.gateState.value)
+    }
 }

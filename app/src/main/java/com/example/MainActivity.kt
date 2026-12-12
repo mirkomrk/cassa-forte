@@ -33,15 +33,22 @@ import com.example.ui.viewmodel.AuthViewModel
 import com.example.ui.viewmodel.VaultViewModelFactory
 import kotlinx.coroutines.delay
 
+internal fun shouldEnableFlagSecure(
+  isDebugBuild: Boolean = BuildConfig.DEBUG,
+  allowScreenshots: Boolean = BuildConfig.ALLOW_SCREENSHOTS,
+): Boolean = !isDebugBuild && !allowScreenshots
+
 class MainActivity : FragmentActivity() {
   private val appContainer by lazy { VaultAppContainer.getInstance(applicationContext) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    window.setFlags(
-      WindowManager.LayoutParams.FLAG_SECURE,
-      WindowManager.LayoutParams.FLAG_SECURE,
-    )
+    if (shouldEnableFlagSecure()) {
+      window.setFlags(
+        WindowManager.LayoutParams.FLAG_SECURE,
+        WindowManager.LayoutParams.FLAG_SECURE,
+      )
+    }
     enableEdgeToEdge()
     setContent {
       val themePreference by
