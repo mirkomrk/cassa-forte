@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Pin
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,12 +59,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.model.CustomThemePalette
+import com.example.model.SavedCustomTheme
 import com.example.model.ThemeColorSlot
 import com.example.model.ThemePreference
 import com.example.model.ThemePreset
 import com.example.ui.components.ColorPickerDialog
+import com.example.ui.components.SavedThemeDialogHost
 import com.example.ui.components.SecurityActionDialog
 import com.example.ui.components.ThemeCustomizationSection
 import com.example.ui.components.VaultSubScreenTopBar
@@ -90,6 +94,16 @@ fun SettingsScreen(
   onResetSinglePaletteColor: (ThemeColorSlot) -> Unit,
   onApplyContrastSuggestion: (ContrastWarning) -> Unit,
   onResetFullPalette: () -> Unit,
+  onOpenSaveCustomTheme: () -> Unit,
+  onApplySavedTheme: (String) -> Unit,
+  onEditSavedTheme: (SavedCustomTheme) -> Unit,
+  onDuplicateSavedTheme: (SavedCustomTheme) -> Unit,
+  onDeleteSavedTheme: (SavedCustomTheme) -> Unit,
+  onSavedThemeNameChanged: (String) -> Unit,
+  onSavedThemeOverwriteColorsChanged: (Boolean) -> Unit,
+  onConfirmSavedThemeDialog: () -> Unit,
+  onConfirmDeleteSavedTheme: () -> Unit,
+  onDismissSavedThemeDialog: () -> Unit,
   onCreateBiometricEnrollCipher: () -> Cipher?,
   onBiometricEnrollSuccess: (Cipher) -> Unit,
   onBiometricDisableRequested: () -> Unit,
@@ -109,6 +123,7 @@ fun SettingsScreen(
   onClipboardClearPreviewChanged: (Boolean) -> Unit,
   onConsumeSnackbar: () -> Unit,
   onOpenBackup: () -> Unit,
+  onOpenUpdates: () -> Unit,
   onBack: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -118,7 +133,11 @@ fun SettingsScreen(
   val enrollSubtitle = stringResource(R.string.auth_biometric_enroll_subtitle)
   val cancelLabel = stringResource(R.string.auth_biometric_negative_cancel)
 
-  val snackbarMsgFromRes = uiState.snackbarMessageRes?.let { stringResource(it) }
+  val snackbarMsgFromRes =
+    uiState.snackbarMessageRes?.let { resId ->
+      val arg = uiState.snackbarMessageArg
+      if (arg != null) stringResource(resId, arg) else stringResource(resId)
+    }
   val snackbarText = snackbarMsgFromRes ?: uiState.snackbarMessageText
   LaunchedEffect(snackbarText) {
     if (!snackbarText.isNullOrBlank()) {
@@ -159,6 +178,8 @@ fun SettingsScreen(
           dynamicColorEnabled = uiState.dynamicColorEnabled,
           editingDarkPalette = uiState.editingDarkPalette,
           editedPalette = uiState.activeEditingPalette,
+          savedCustomThemes = uiState.savedCustomThemes,
+          activeSavedThemeId = uiState.activeSavedThemeId,
           contrastWarnings = uiState.contrastWarnings,
           onThemeSelected = onThemeSelected,
           onDynamicColorChanged = onDynamicColorChanged,
@@ -166,6 +187,11 @@ fun SettingsScreen(
           onApplyPreset = onApplyPreset,
           onOpenColorPicker = onOpenColorPicker,
           onApplyContrastSuggestion = onApplyContrastSuggestion,
+          onOpenSaveCustomTheme = onOpenSaveCustomTheme,
+          onApplySavedTheme = onApplySavedTheme,
+          onEditSavedTheme = onEditSavedTheme,
+          onDuplicateSavedTheme = onDuplicateSavedTheme,
+          onDeleteSavedTheme = onDeleteSavedTheme,
           onResetFullPalette = onResetFullPalette,
         )
 
@@ -359,51 +385,96 @@ fun SettingsScreen(
         // Data & Backup section
         SettingsSectionTitle(text = stringResource(R.string.settings_section_data))
         Surface(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(16.dp))
-              .clickable(onClick = onOpenBackup)
-              .testTag("settings_open_backup_card"),
           shape = RoundedCornerShape(16.dp),
           color = customColors.surface,
           border = BorderStroke(1.dp, customColors.border),
+          modifier = Modifier.fillMaxWidth(),
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.CloudSync,
-              contentDescription = null,
-              tint = customColors.icon,
-              modifier = Modifier.size(22.dp),
-            )
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-              Text(
-                text = stringResource(R.string.settings_backup_shortcut),
-                style = MaterialTheme.typography.titleSmall,
-                color = customColors.primaryText,
+          Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                  .clickable(onClick = onOpenBackup)
+                  .padding(16.dp)
+                  .testTag("settings_open_backup_card"),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.CloudSync,
+                contentDescription = null,
+                tint = customColors.icon,
+                modifier = Modifier.size(22.dp),
               )
-              Text(
-                text = stringResource(R.string.settings_backup_shortcut_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = customColors.secondaryText,
+              Spacer(modifier = Modifier.width(14.dp))
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = stringResource(R.string.settings_backup_shortcut),
+                  style = MaterialTheme.typography.titleSmall,
+                  color = customColors.primaryText,
+                )
+                Text(
+                  text = stringResource(R.string.settings_backup_shortcut_desc),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = customColors.secondaryText,
+                )
+              }
+              Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = customColors.icon,
               )
             }
-            Icon(
-              imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-              contentDescription = null,
-              tint = customColors.icon,
-            )
+
+            HorizontalDivider(color = customColors.border)
+
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
+                  .clickable(onClick = onOpenUpdates)
+                  .padding(16.dp)
+                  .testTag("settings_open_updates_card"),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.SystemUpdate,
+                contentDescription = null,
+                tint = customColors.icon,
+                modifier = Modifier.size(22.dp),
+              )
+              Spacer(modifier = Modifier.width(14.dp))
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = stringResource(R.string.settings_updates_title),
+                  style = MaterialTheme.typography.titleSmall,
+                  color = customColors.primaryText,
+                )
+                Text(
+                  text =
+                    stringResource(
+                      R.string.settings_updates_desc,
+                      BuildConfig.VERSION_NAME,
+                    ),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = customColors.secondaryText,
+                )
+              }
+              Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = customColors.icon,
+              )
+            }
           }
         }
 
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-          text = stringResource(R.string.settings_version_footer),
+          text = stringResource(R.string.settings_version_footer, BuildConfig.VERSION_NAME),
           style = MaterialTheme.typography.labelMedium,
           color = customColors.secondaryText,
           textAlign = TextAlign.Center,
@@ -443,6 +514,15 @@ fun SettingsScreen(
       clipboardAutoClearEnabled = uiState.clipboardClearPreviewEnabled,
     )
   }
+
+  SavedThemeDialogHost(
+    dialogState = uiState.savedThemeDialog,
+    onNameChanged = onSavedThemeNameChanged,
+    onOverwriteColorsChanged = onSavedThemeOverwriteColorsChanged,
+    onConfirmSaveOrEdit = onConfirmSavedThemeDialog,
+    onConfirmDelete = onConfirmDeleteSavedTheme,
+    onDismiss = onDismissSavedThemeDialog,
+  )
 }
 
 @Composable

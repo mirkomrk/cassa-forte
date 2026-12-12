@@ -14,18 +14,22 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.R
 import com.example.data.VaultAppContainer
 import com.example.ui.screens.AddCredentialScreen
 import com.example.ui.screens.BackupRestoreScreen
 import com.example.ui.screens.CredentialDetailScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.UpdatesScreen
 import com.example.ui.viewmodel.AddCredentialViewModel
 import com.example.ui.viewmodel.BackupViewModel
 import com.example.ui.viewmodel.CredentialDetailViewModel
 import com.example.ui.viewmodel.DashboardViewModel
 import com.example.ui.viewmodel.SettingsViewModel
+import com.example.ui.viewmodel.UpdatesViewModel
 import com.example.ui.viewmodel.VaultViewModelFactory
+import androidx.compose.ui.res.stringResource
 
 object VaultRoutes {
   const val DASHBOARD = "dashboard"
@@ -35,6 +39,7 @@ object VaultRoutes {
   const val EDIT_CREDENTIAL = "edit_credential/{$CREDENTIAL_DETAIL_ARG}"
   const val SETTINGS = "settings"
   const val BACKUP_RESTORE = "backup_restore"
+  const val UPDATES = "updates"
 
   fun credentialDetail(id: String): String = "credential_detail/${Uri.encode(id)}"
 
@@ -242,6 +247,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
     composable(route = VaultRoutes.SETTINGS) {
       val viewModel: SettingsViewModel = viewModel(factory = factory)
       val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+      val copySuffixPattern = stringResource(R.string.custom_theme_copy_suffix, "%1\$s")
 
       SettingsScreen(
         uiState = uiState,
@@ -255,6 +261,20 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onResetSinglePaletteColor = viewModel::onResetSinglePaletteColor,
         onApplyContrastSuggestion = viewModel::onApplyContrastSuggestion,
         onResetFullPalette = viewModel::onResetFullPalette,
+        onOpenSaveCustomTheme = viewModel::openSaveCustomThemeDialog,
+        onApplySavedTheme = viewModel::applySavedCustomTheme,
+        onEditSavedTheme = viewModel::openEditSavedCustomThemeDialog,
+        onDuplicateSavedTheme = { theme ->
+          viewModel.duplicateSavedCustomTheme(theme.id) { sourceName ->
+            String.format(copySuffixPattern, sourceName)
+          }
+        },
+        onDeleteSavedTheme = viewModel::requestDeleteSavedCustomTheme,
+        onSavedThemeNameChanged = viewModel::onSavedThemeNameChanged,
+        onSavedThemeOverwriteColorsChanged = viewModel::onSavedThemeOverwriteColorsChanged,
+        onConfirmSavedThemeDialog = viewModel::confirmSavedThemeDialog,
+        onConfirmDeleteSavedTheme = viewModel::confirmDeleteSavedCustomTheme,
+        onDismissSavedThemeDialog = viewModel::dismissSavedThemeDialog,
         onCreateBiometricEnrollCipher = viewModel::prepareBiometricEnrollCipher,
         onBiometricEnrollSuccess = viewModel::onBiometricEnrollSuccess,
         onBiometricDisableRequested = viewModel::onBiometricDisableRequested,
@@ -274,6 +294,20 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onClipboardClearPreviewChanged = viewModel::onClipboardClearPreviewChanged,
         onConsumeSnackbar = viewModel::consumeSnackbar,
         onOpenBackup = { navController.navigate(VaultRoutes.BACKUP_RESTORE) },
+        onOpenUpdates = { navController.navigate(VaultRoutes.UPDATES) },
+        onBack = { navController.popBackStack() },
+      )
+    }
+
+    composable(route = VaultRoutes.UPDATES) {
+      val viewModel: UpdatesViewModel = viewModel(factory = factory)
+      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+      UpdatesScreen(
+        uiState = uiState,
+        onRepoInputChanged = viewModel::onRepoInputChanged,
+        onSaveRepoSlug = { viewModel.saveRepositorySlug() },
+        onCheckForUpdates = viewModel::checkForUpdates,
         onBack = { navController.popBackStack() },
       )
     }

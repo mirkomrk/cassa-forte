@@ -105,7 +105,9 @@
     <string name="settings_section_data">Dati e Backup</string>
     <string name="settings_backup_shortcut">Backup e ripristino</string>
     <string name="settings_backup_shortcut_desc">Gestisci esportazione cifrata e recupero</string>
-    <string name="settings_version_footer">Cassa Forte • v1.0.0</string>
+    <string name="settings_version_footer">Cassa Forte • v%1$s</string>
+    <string name="settings_updates_title">Aggiornamenti</string>
+    <string name="settings_updates_desc">Versione %1$s • Controlla nuove release su GitHub</string>
 
     <!-- Backup e Ripristino -->
     <string name="backup_title">Backup e ripristino</string>
@@ -369,4 +371,57 @@
     <string name="category_shopping">Acquisti</string>
     <string name="category_personal">Personale</string>
     <string name="category_other">Altro</string>
+
+    <!-- Temi Personalizzati Salvati -->
+    <string name="custom_theme_save_button">Salva tema</string>
+    <string name="custom_theme_saved_section_title">Temi salvati</string>
+    <string name="custom_theme_saved_empty">Nessun tema salvato. Personalizza i colori e tocca \"Salva tema\".</string>
+    <string name="custom_theme_active_badge">Attivo</string>
+    <string name="custom_theme_apply_button">Applica</string>
+    <string name="custom_theme_edit_button">Modifica</string>
+    <string name="custom_theme_duplicate_button">Duplica</string>
+    <string name="custom_theme_delete_button">Elimina</string>
+    <string name="custom_theme_save_dialog_title">Salva tema personalizzato</string>
+    <string name="custom_theme_edit_dialog_title">Modifica tema salvato</string>
+    <string name="custom_theme_name_label">Nome del tema</string>
+    <string name="custom_theme_name_placeholder">es. Notte Blu, Minimal Caldo…</string>
+    <string name="custom_theme_name_error">Inserisci un nome per il tema.</string>
+    <string name="custom_theme_update_colors_checkbox">Aggiorna anche con i colori attualmente applicati</string>
+    <string name="custom_theme_save_confirm">Salva</string>
+    <string name="custom_theme_delete_dialog_title">Eliminare questo tema?</string>
+    <string name="custom_theme_delete_dialog_body">Il tema salvato \"%1$s\" verrà rimosso definitivamente.</string>
+    <string name="custom_theme_saved_snackbar">Tema \"%1$s\" salvato</string>
+    <string name="custom_theme_applied_snackbar">Tema \"%1$s\" applicato</string>
+    <string name="custom_theme_updated_snackbar">Tema \"%1$s\" aggiornato</string>
+    <string name="custom_theme_duplicated_snackbar">Tema \"%1$s\" duplicato</string>
+    <string name="custom_theme_deleted_snackbar">Tema \"%1$s\" eliminato</string>
+    <string name="custom_theme_copy_suffix">%1$s (copia)</string>
+
+    <!-- Aggiornamenti GitHub -->
+    <string name="updates_title">Aggiornamenti</string>
+    <string name="updates_current_version_label">Versione attualmente installata</string>
+    <string name="updates_current_version_value">v%1$s (build %2$d)</string>
+    <string name="updates_beta_badge">Beta</string>
+    <string name="updates_stable_badge">Stabile</string>
+    <string name="updates_check_button">Controlla aggiornamenti</string>
+    <string name="updates_checking">Verifica release GitHub in corso…</string>
+    <string name="updates_repo_label">Repository GitHub ufficiale</string>
+    <string name="updates_repo_not_configured">Repository GitHub non ancora collegato nella build. Inserisci il percorso ufficiale \"proprietario/repository\" per controllare le release.</string>
+    <string name="updates_repo_input_label">Repository GitHub (owner/repo)</string>
+    <string name="updates_repo_input_placeholder">es. utente/cassa-forte</string>
+    <string name="updates_repo_save_button">Salva</string>
+    <string name="updates_repo_invalid">Inserisci un repository valido nel formato proprietario/nome oppure URL GitHub.</string>
+    <string name="updates_status_up_to_date">Nessun aggiornamento disponibile. Stai usando la versione più recente (%1$s).</string>
+    <string name="updates_status_available">Nuova versione disponibile: %1$s</string>
+    <string name="updates_status_no_releases">Nessuna release pubblicata nel repository GitHub.</string>
+    <string name="updates_status_error_network">Errore di rete: impossibile raggiungere GitHub. Verifica la connessione e riprova.</string>
+    <string name="updates_status_error_not_found">Repository GitHub non raggiungibile o inesistente (%1$s).</string>
+    <string name="updates_status_error_rate_limit">Limite temporaneo delle API GitHub raggiunto. Riprova tra qualche minuto.</string>
+    <string name="updates_status_error_generic">Errore durante il controllo aggiornamenti (%1$s).</string>
+    <string name="updates_changelog_title">Changelog</string>
+    <string name="updates_changelog_empty">Nessuna nota di rilascio specificata.</string>
+    <string name="updates_download_button">Scarica aggiornamento (.apk)</string>
+    <string name="updates_download_note">Il download si apre nel browser di sistema direttamente dall\'asset APK ufficiale su GitHub. L\'installazione viene sempre confermata manualmente tramite Android.</string>
+    <string name="updates_no_apk_asset">La release trovata non contiene ancora un file .apk allegato.</string>
+    <string name="updates_open_browser_error">Impossibile aprire il link di download dell\'APK sul dispositivo.</string>
 </resources>

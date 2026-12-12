@@ -2,6 +2,7 @@ package com.example.model
 
 import androidx.annotation.StringRes
 import com.example.R
+import com.squareup.moshi.JsonClass
 
 enum class ThemeColorSlot(@StringRes val labelRes: Int) {
   PRIMARY_BUTTON(R.string.color_slot_primary_button),
@@ -198,3 +199,82 @@ object ThemePresets {
       ),
     )
 }
+
+@JsonClass(generateAdapter = true)
+data class SavedPaletteArgb(
+  val primaryButtonArgb: Long,
+  val secondaryArgb: Long,
+  val primaryTextArgb: Long,
+  val secondaryTextArgb: Long,
+  val selectedButtonArgb: Long,
+  val selectedButtonTextArgb: Long,
+  val borderArgb: Long,
+  val iconArgb: Long,
+  val backgroundArgb: Long,
+  val surfaceArgb: Long,
+) {
+  fun toPalette(): CustomThemePalette =
+    CustomThemePalette(
+      primaryButtonArgb = primaryButtonArgb,
+      secondaryArgb = secondaryArgb,
+      primaryTextArgb = primaryTextArgb,
+      secondaryTextArgb = secondaryTextArgb,
+      selectedButtonArgb = selectedButtonArgb,
+      selectedButtonTextArgb = selectedButtonTextArgb,
+      borderArgb = borderArgb,
+      iconArgb = iconArgb,
+      backgroundArgb = backgroundArgb,
+      surfaceArgb = surfaceArgb,
+    )
+
+  companion object {
+    fun fromPalette(palette: CustomThemePalette): SavedPaletteArgb =
+      SavedPaletteArgb(
+        primaryButtonArgb = palette.primaryButtonArgb,
+        secondaryArgb = palette.secondaryArgb,
+        primaryTextArgb = palette.primaryTextArgb,
+        secondaryTextArgb = palette.secondaryTextArgb,
+        selectedButtonArgb = palette.selectedButtonArgb,
+        selectedButtonTextArgb = palette.selectedButtonTextArgb,
+        borderArgb = palette.borderArgb,
+        iconArgb = palette.iconArgb,
+        backgroundArgb = palette.backgroundArgb,
+        surfaceArgb = palette.surfaceArgb,
+      )
+  }
+}
+
+@JsonClass(generateAdapter = true)
+data class SavedCustomTheme(
+  val id: String,
+  val name: String,
+  val lightPalette: SavedPaletteArgb,
+  val darkPalette: SavedPaletteArgb,
+  val updatedAtMillis: Long,
+) {
+  fun toLightCustomPalette(): CustomThemePalette = lightPalette.toPalette()
+
+  fun toDarkCustomPalette(): CustomThemePalette = darkPalette.toPalette()
+
+  companion object {
+    fun create(
+      id: String,
+      name: String,
+      light: CustomThemePalette,
+      dark: CustomThemePalette,
+      updatedAtMillis: Long = System.currentTimeMillis(),
+    ): SavedCustomTheme =
+      SavedCustomTheme(
+        id = id,
+        name = name.trim(),
+        lightPalette = SavedPaletteArgb.fromPalette(light),
+        darkPalette = SavedPaletteArgb.fromPalette(dark),
+        updatedAtMillis = updatedAtMillis,
+      )
+  }
+}
+
+@JsonClass(generateAdapter = true)
+data class SavedCustomThemeListDto(
+  val items: List<SavedCustomTheme> = emptyList(),
+)

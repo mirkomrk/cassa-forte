@@ -22,15 +22,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ColorLens
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -50,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.CustomThemePalette
+import com.example.model.SavedCustomTheme
 import com.example.model.ThemeColorSlot
 import com.example.model.ThemePreference
 import com.example.model.ThemePreset
@@ -58,6 +69,7 @@ import com.example.ui.theme.ContrastWarning
 import com.example.ui.theme.ThemeContrastChecker
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.theme.toVaultCustomColors
+import com.example.ui.viewmodel.SavedThemeDialogState
 
 @Composable
 fun ThemeCustomizationSection(
@@ -65,6 +77,8 @@ fun ThemeCustomizationSection(
   dynamicColorEnabled: Boolean,
   editingDarkPalette: Boolean,
   editedPalette: CustomThemePalette,
+  savedCustomThemes: List<SavedCustomTheme>,
+  activeSavedThemeId: String?,
   contrastWarnings: List<ContrastWarning>,
   onThemeSelected: (ThemePreference) -> Unit,
   onDynamicColorChanged: (Boolean) -> Unit,
@@ -72,6 +86,11 @@ fun ThemeCustomizationSection(
   onApplyPreset: (ThemePreset) -> Unit,
   onOpenColorPicker: (ThemeColorSlot) -> Unit,
   onApplyContrastSuggestion: (ContrastWarning) -> Unit,
+  onOpenSaveCustomTheme: () -> Unit,
+  onApplySavedTheme: (String) -> Unit,
+  onEditSavedTheme: (SavedCustomTheme) -> Unit,
+  onDuplicateSavedTheme: (SavedCustomTheme) -> Unit,
+  onDeleteSavedTheme: (SavedCustomTheme) -> Unit,
   onResetFullPalette: () -> Unit,
 ) {
   val customColors = VaultThemeColors.current
@@ -361,6 +380,176 @@ fun ThemeCustomizationSection(
         }
       }
 
+      // Save current custom theme button
+      Button(
+        onClick = onOpenSaveCustomTheme,
+        shape = RoundedCornerShape(12.dp),
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = customColors.primaryButton,
+            contentColor = Color(ThemeContrastChecker.bestOnColorArgb(editedPalette.primaryButtonArgb)),
+          ),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .testTag("custom_theme_save_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Outlined.BookmarkAdd,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = stringResource(R.string.custom_theme_save_button))
+      }
+
+      HorizontalDivider(color = customColors.border)
+
+      // Saved user themes list (persistent)
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text = stringResource(R.string.custom_theme_saved_section_title),
+          style = MaterialTheme.typography.titleSmall,
+          color = customColors.primaryText,
+        )
+
+        if (savedCustomThemes.isEmpty()) {
+          Text(
+            text = stringResource(R.string.custom_theme_saved_empty),
+            style = MaterialTheme.typography.bodySmall,
+            color = customColors.secondaryText,
+            modifier = Modifier.testTag("custom_theme_saved_empty"),
+          )
+        } else {
+          savedCustomThemes.forEach { savedTheme ->
+            val isActive = activeSavedThemeId == savedTheme.id
+            val previewPalette =
+              if (editingDarkPalette) savedTheme.toDarkCustomPalette()
+              else savedTheme.toLightCustomPalette()
+            Surface(
+              shape = RoundedCornerShape(12.dp),
+              color = customColors.background,
+              border =
+                BorderStroke(
+                  width = if (isActive) 1.5.dp else 1.dp,
+                  color = if (isActive) customColors.selectedButton else customColors.border,
+                ),
+              modifier = Modifier.fillMaxWidth().testTag("saved_theme_card_${savedTheme.id}"),
+            ) {
+              Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ColorDot(Color(previewPalette.backgroundArgb), customColors.border)
+                    ColorDot(Color(previewPalette.surfaceArgb), customColors.border)
+                    ColorDot(Color(previewPalette.primaryButtonArgb), customColors.border)
+                    ColorDot(Color(previewPalette.selectedButtonArgb), customColors.border)
+                    ColorDot(Color(previewPalette.primaryTextArgb), customColors.border)
+                  }
+                  Text(
+                    text = savedTheme.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = customColors.primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                  )
+                  if (isActive) {
+                    Surface(
+                      shape = RoundedCornerShape(8.dp),
+                      color = customColors.selectedButton,
+                    ) {
+                      Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                      ) {
+                        Icon(
+                          imageVector = Icons.Outlined.Check,
+                          contentDescription = null,
+                          tint = customColors.selectedButtonText,
+                          modifier = Modifier.size(12.dp),
+                        )
+                        Text(
+                          text = stringResource(R.string.custom_theme_active_badge),
+                          style = MaterialTheme.typography.labelSmall,
+                          color = customColors.selectedButtonText,
+                        )
+                      }
+                    }
+                  }
+                }
+
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  OutlinedButton(
+                    onClick = { onApplySavedTheme(savedTheme.id) },
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, customColors.border),
+                    modifier =
+                      Modifier
+                        .heightIn(min = 48.dp)
+                        .weight(1f)
+                        .testTag("saved_theme_apply_${savedTheme.id}"),
+                  ) {
+                    Text(
+                      text = stringResource(R.string.custom_theme_apply_button),
+                      color = customColors.primaryText,
+                      style = MaterialTheme.typography.labelMedium,
+                    )
+                  }
+                  IconButton(
+                    onClick = { onEditSavedTheme(savedTheme) },
+                    modifier = Modifier.size(48.dp).testTag("saved_theme_edit_${savedTheme.id}"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Outlined.Edit,
+                      contentDescription = stringResource(R.string.custom_theme_edit_button),
+                      tint = customColors.icon,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  }
+                  IconButton(
+                    onClick = { onDuplicateSavedTheme(savedTheme) },
+                    modifier = Modifier.size(48.dp).testTag("saved_theme_duplicate_${savedTheme.id}"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Outlined.ContentCopy,
+                      contentDescription = stringResource(R.string.custom_theme_duplicate_button),
+                      tint = customColors.icon,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  }
+                  IconButton(
+                    onClick = { onDeleteSavedTheme(savedTheme) },
+                    modifier = Modifier.size(48.dp).testTag("saved_theme_delete_${savedTheme.id}"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Outlined.DeleteOutline,
+                      contentDescription = stringResource(R.string.custom_theme_delete_button),
+                      tint = MaterialTheme.colorScheme.error,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      HorizontalDivider(color = customColors.border)
+
       // Restore original theme button
       OutlinedButton(
         onClick = onResetFullPalette,
@@ -384,6 +573,156 @@ fun ThemeCustomizationSection(
           color = customColors.primaryText,
         )
       }
+    }
+  }
+}
+
+@Composable
+fun SavedThemeDialogHost(
+  dialogState: SavedThemeDialogState?,
+  onNameChanged: (String) -> Unit,
+  onOverwriteColorsChanged: (Boolean) -> Unit,
+  onConfirmSaveOrEdit: () -> Unit,
+  onConfirmDelete: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val customColors = VaultThemeColors.current
+  when (dialogState) {
+    null -> Unit
+    is SavedThemeDialogState.Create -> {
+      AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = customColors.surface,
+        title = {
+          Text(
+            text = stringResource(R.string.custom_theme_save_dialog_title),
+            color = customColors.primaryText,
+          )
+        },
+        text = {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+              value = dialogState.nameInput,
+              onValueChange = onNameChanged,
+              singleLine = true,
+              label = { Text(stringResource(R.string.custom_theme_name_label)) },
+              placeholder = { Text(stringResource(R.string.custom_theme_name_placeholder)) },
+              isError = dialogState.showNameError,
+              supportingText =
+                if (dialogState.showNameError) {
+                  { Text(stringResource(R.string.custom_theme_name_error)) }
+                } else null,
+              modifier = Modifier.fillMaxWidth().testTag("saved_theme_name_input"),
+            )
+          }
+        },
+        confirmButton = {
+          Button(
+            onClick = onConfirmSaveOrEdit,
+            modifier = Modifier.testTag("saved_theme_dialog_confirm"),
+          ) {
+            Text(stringResource(R.string.custom_theme_save_confirm))
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = onDismiss) {
+            Text(stringResource(R.string.add_cancel_button))
+          }
+        },
+      )
+    }
+    is SavedThemeDialogState.Edit -> {
+      AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = customColors.surface,
+        title = {
+          Text(
+            text = stringResource(R.string.custom_theme_edit_dialog_title),
+            color = customColors.primaryText,
+          )
+        },
+        text = {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+              value = dialogState.nameInput,
+              onValueChange = onNameChanged,
+              singleLine = true,
+              label = { Text(stringResource(R.string.custom_theme_name_label)) },
+              isError = dialogState.showNameError,
+              supportingText =
+                if (dialogState.showNameError) {
+                  { Text(stringResource(R.string.custom_theme_name_error)) }
+                } else null,
+              modifier = Modifier.fillMaxWidth().testTag("saved_theme_edit_name_input"),
+            )
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(8.dp))
+                  .clickable { onOverwriteColorsChanged(!dialogState.overwriteWithCurrentColors) }
+                  .padding(vertical = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Checkbox(
+                checked = dialogState.overwriteWithCurrentColors,
+                onCheckedChange = onOverwriteColorsChanged,
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = stringResource(R.string.custom_theme_update_colors_checkbox),
+                style = MaterialTheme.typography.bodySmall,
+                color = customColors.primaryText,
+              )
+            }
+          }
+        },
+        confirmButton = {
+          Button(
+            onClick = onConfirmSaveOrEdit,
+            modifier = Modifier.testTag("saved_theme_edit_confirm"),
+          ) {
+            Text(stringResource(R.string.custom_theme_save_confirm))
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = onDismiss) {
+            Text(stringResource(R.string.add_cancel_button))
+          }
+        },
+      )
+    }
+    is SavedThemeDialogState.ConfirmDelete -> {
+      AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = customColors.surface,
+        title = {
+          Text(
+            text = stringResource(R.string.custom_theme_delete_dialog_title),
+            color = customColors.primaryText,
+          )
+        },
+        text = {
+          Text(
+            text = stringResource(R.string.custom_theme_delete_dialog_body, dialogState.theme.name),
+            color = customColors.secondaryText,
+          )
+        },
+        confirmButton = {
+          Button(
+            onClick = onConfirmDelete,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.testTag("saved_theme_delete_confirm"),
+          ) {
+            Text(stringResource(R.string.custom_theme_delete_button))
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = onDismiss) {
+            Text(stringResource(R.string.add_cancel_button))
+          }
+        },
+      )
     }
   }
 }

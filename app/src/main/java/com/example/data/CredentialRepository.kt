@@ -17,12 +17,17 @@ import com.example.data.security.VaultGateState
 import com.example.data.security.VaultPayloadCodec
 import com.example.data.security.VaultSessionManager
 import com.example.data.security.WrappedKeyBlob
+import com.example.BuildConfig
 import com.example.model.Credential
 import com.example.model.CredentialCategory
 import com.example.model.CustomThemePalette
+import com.example.model.SavedCustomTheme
+import com.example.model.SavedCustomThemeListDto
 import com.example.model.ServiceIconType
 import com.example.model.ThemeColorSlot
 import com.example.model.ThemePreference
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +64,9 @@ interface AppPreferencesRepository {
   val dynamicColorEnabled: StateFlow<Boolean>
   val lightPalette: StateFlow<CustomThemePalette>
   val darkPalette: StateFlow<CustomThemePalette>
+  val savedCustomThemes: StateFlow<List<SavedCustomTheme>>
   val clipboardAutoClearEnabled: StateFlow<Boolean>
+  val githubRepositorySlug: StateFlow<String>
 
   fun setThemePreference(preference: ThemePreference)
   fun setDynamicColorEnabled(enabled: Boolean)
@@ -67,7 +74,29 @@ interface AppPreferencesRepository {
   fun updatePaletteColor(isDark: Boolean, slot: ThemeColorSlot, argb: Long)
   fun resetPaletteColor(isDark: Boolean, slot: ThemeColorSlot)
   fun resetPaletteToDefault(isDark: Boolean)
+  fun saveCustomTheme(name: String): SavedCustomTheme?
+  fun applySavedCustomTheme(id: String): SavedCustomTheme?
+  fun updateSavedCustomTheme(
+    id: String,
+    newName: String,
+    overwriteWithCurrentColors: Boolean,
+  ): SavedCustomTheme?
+  fun duplicateSavedCustomTheme(id: String, copyNameFormatter: (String) -> String = { "$it (copia)" }): SavedCustomTheme?
+  fun deleteSavedCustomTheme(id: String): SavedCustomTheme?
   fun setClipboardAutoClearEnabled(enabled: Boolean)
+  fun setGithubRepositorySlug(slug: String)
+}
+
+internal object SavedCustomThemeCodec {
+  private val moshi: Moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+  private val adapter = moshi.adapter(SavedCustomThemeListDto::class.java)
+
+  fun encode(items: List<SavedCustomTheme>): String = adapter.toJson(SavedCustomThemeListDto(items))
+
+  fun decode(raw: String?): List<SavedCustomTheme> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return runCatching { adapter.fromJson(raw)?.items.orEmpty() }.getOrDefault(emptyList())
+  }
 }
 
 interface VaultMetaStore {
@@ -448,9 +477,16 @@ class DataStoreAppPreferencesRepository(
   private val _darkPalette = MutableStateFlow(CustomThemePalette.DEFAULT_DARK)
   override val darkPalette: StateFlow<CustomThemePalette> = _darkPalette.asStateFlow()
 
+  private val _savedCustomThemes = MutableStateFlow<List<SavedCustomTheme>>(emptyList())
+  override val savedCustomThemes: StateFlow<List<SavedCustomTheme>> =
+    _savedCustomThemes.asStateFlow()
+
   private val _clipboardAutoClearEnabled = MutableStateFlow(true)
   override val clipboardAutoClearEnabled: StateFlow<Boolean> =
     _clipboardAutoClearEnabled.asStateFlow()
+
+  private val _githubRepositorySlug = MutableStateFlow(BuildConfig.GITHUB_REPOSITORY.trim())
+  override val githubRepositorySlug: StateFlow<String> = _githubRepositorySlug.asStateFlow()
 
   private val initialLoadJob: kotlinx.coroutines.Job =
     scope.launch {
@@ -461,6 +497,11 @@ class DataStoreAppPreferencesRepository(
           ?: ThemePreference.SYSTEM
       var loadedDynamic = prefs[KEY_DYNAMIC_COLOR] ?: false
       val loadedClipboardAutoClear = prefs[KEY_CLIPBOARD_AUTO_CLEAR] ?: true
+      val loadedSavedThemes = SavedCustomThemeCodec.decode(prefs[KEY_SAVED_THEMES])
+      val configuredBuildRepo = BuildConfig.GITHUB_REPOSITORY.trim()
+      val loadedRepoSlug =
+        if (configuredBuildRepo.isNotBlank()) configuredBuildRepo
+        else prefs[KEY_GITHUB_REPO]?.trim().orEmpty()
 
       if (!migrated && legacyContext != null) {
         val legacyPrefs =
@@ -493,7 +534,9 @@ class DataStoreAppPreferencesRepository(
         _dynamicColorEnabled.value = loadedDynamic
         _lightPalette.value = readPalette(prefs, isDark = false)
         _darkPalette.value = readPalette(prefs, isDark = true)
+        _savedCustomThemes.value = loadedSavedThemes
         _clipboardAutoClearEnabled.value = loadedClipboardAutoClear
+        _githubRepositorySlug.value = loadedRepoSlug
       }
     }
 
@@ -549,9 +592,100 @@ class DataStoreAppPreferencesRepository(
     setPalette(isDark = isDark, palette = CustomThemePalette.defaultFor(isDark))
   }
 
+  override fun saveCustomTheme(name: String): SavedCustomTheme? {
+    val cleanName = name.trim()
+    if (cleanName.isEmpty()) return null
+    val created =
+      SavedCustomTheme.create(
+        id = UUID.randomUUID().toString(),
+        name = cleanName,
+        light = _lightPalette.value,
+        dark = _darkPalette.value,
+      )
+    hasLocalMutation = true
+    _savedCustomThemes.update { listOf(created) + it }
+    schedulePersist()
+    return created
+  }
+
+  override fun applySavedCustomTheme(id: String): SavedCustomTheme? {
+    val match = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
+    hasLocalMutation = true
+    _lightPalette.value = match.toLightCustomPalette()
+    _darkPalette.value = match.toDarkCustomPalette()
+    _dynamicColorEnabled.value = false
+    schedulePersist()
+    return match
+  }
+
+  override fun updateSavedCustomTheme(
+    id: String,
+    newName: String,
+    overwriteWithCurrentColors: Boolean,
+  ): SavedCustomTheme? {
+    val cleanName = newName.trim()
+    if (cleanName.isEmpty()) return null
+    var updatedTheme: SavedCustomTheme? = null
+    hasLocalMutation = true
+    _savedCustomThemes.update { current ->
+      current.map { item ->
+        if (item.id == id) {
+          val next =
+            if (overwriteWithCurrentColors) {
+              SavedCustomTheme.create(
+                id = item.id,
+                name = cleanName,
+                light = _lightPalette.value,
+                dark = _darkPalette.value,
+              )
+            } else {
+              item.copy(name = cleanName, updatedAtMillis = System.currentTimeMillis())
+            }
+          updatedTheme = next
+          next
+        } else {
+          item
+        }
+      }
+    }
+    if (updatedTheme != null) schedulePersist()
+    return updatedTheme
+  }
+
+  override fun duplicateSavedCustomTheme(
+    id: String,
+    copyNameFormatter: (String) -> String,
+  ): SavedCustomTheme? {
+    val source = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
+    val copy =
+      source.copy(
+        id = UUID.randomUUID().toString(),
+        name = copyNameFormatter(source.name).trim(),
+        updatedAtMillis = System.currentTimeMillis(),
+      )
+    hasLocalMutation = true
+    _savedCustomThemes.update { listOf(copy) + it }
+    schedulePersist()
+    return copy
+  }
+
+  override fun deleteSavedCustomTheme(id: String): SavedCustomTheme? {
+    val target = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
+    hasLocalMutation = true
+    _savedCustomThemes.update { current -> current.filterNot { it.id == id } }
+    schedulePersist()
+    return target
+  }
+
   override fun setClipboardAutoClearEnabled(enabled: Boolean) {
     hasLocalMutation = true
     _clipboardAutoClearEnabled.value = enabled
+    schedulePersist()
+  }
+
+  override fun setGithubRepositorySlug(slug: String) {
+    hasLocalMutation = true
+    _githubRepositorySlug.value = slug.trim()
     schedulePersist()
   }
 
@@ -567,13 +701,17 @@ class DataStoreAppPreferencesRepository(
     val dynamicSnapshot = _dynamicColorEnabled.value
     val lightSnapshot = _lightPalette.value
     val darkSnapshot = _darkPalette.value
+    val savedThemesSnapshot = _savedCustomThemes.value
     val clipboardSnapshot = _clipboardAutoClearEnabled.value
+    val repoSlugSnapshot = _githubRepositorySlug.value
     persistMutex.withLock {
       dataStore.edit { mutable ->
         mutable[KEY_MIGRATED_LEGACY] = true
         mutable[KEY_THEME] = themeSnapshot.name
         mutable[KEY_DYNAMIC_COLOR] = dynamicSnapshot
         mutable[KEY_CLIPBOARD_AUTO_CLEAR] = clipboardSnapshot
+        mutable[KEY_SAVED_THEMES] = SavedCustomThemeCodec.encode(savedThemesSnapshot)
+        mutable[KEY_GITHUB_REPO] = repoSlugSnapshot
         writePalette(mutable, isDark = false, palette = lightSnapshot)
         writePalette(mutable, isDark = true, palette = darkSnapshot)
       }
@@ -607,6 +745,8 @@ class DataStoreAppPreferencesRepository(
     val KEY_THEME = stringPreferencesKey("theme_pref")
     val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     val KEY_CLIPBOARD_AUTO_CLEAR = booleanPreferencesKey("clipboard_auto_clear")
+    val KEY_SAVED_THEMES = stringPreferencesKey("saved_custom_themes_v1")
+    val KEY_GITHUB_REPO = stringPreferencesKey("github_repo_slug_v1")
 
     fun paletteKey(isDark: Boolean, slot: ThemeColorSlot): Preferences.Key<Long> {
       val prefix = if (isDark) "dark_" else "light_"
@@ -637,10 +777,21 @@ class SharedPrefsAppPreferencesRepository(context: Context) : AppPreferencesRepo
   private val _darkPalette = MutableStateFlow(readPalette(isDark = true))
   override val darkPalette: StateFlow<CustomThemePalette> = _darkPalette.asStateFlow()
 
+  private val _savedCustomThemes =
+    MutableStateFlow(SavedCustomThemeCodec.decode(prefs.getString(KEY_SAVED_THEMES, null)))
+  override val savedCustomThemes: StateFlow<List<SavedCustomTheme>> =
+    _savedCustomThemes.asStateFlow()
+
   private val _clipboardAutoClearEnabled =
     MutableStateFlow(prefs.getBoolean(KEY_CLIPBOARD_AUTO_CLEAR, true))
   override val clipboardAutoClearEnabled: StateFlow<Boolean> =
     _clipboardAutoClearEnabled.asStateFlow()
+
+  private val _githubRepositorySlug =
+    MutableStateFlow(
+      BuildConfig.GITHUB_REPOSITORY.trim().ifBlank { prefs.getString(KEY_GITHUB_REPO, "").orEmpty() }
+    )
+  override val githubRepositorySlug: StateFlow<String> = _githubRepositorySlug.asStateFlow()
 
   override fun setThemePreference(preference: ThemePreference) {
     prefs.edit().putString(KEY_THEME, preference.name).apply()
@@ -677,9 +828,98 @@ class SharedPrefsAppPreferencesRepository(context: Context) : AppPreferencesRepo
     setPalette(isDark, CustomThemePalette.defaultFor(isDark))
   }
 
+  override fun saveCustomTheme(name: String): SavedCustomTheme? {
+    val cleanName = name.trim()
+    if (cleanName.isEmpty()) return null
+    val created =
+      SavedCustomTheme.create(
+        id = UUID.randomUUID().toString(),
+        name = cleanName,
+        light = _lightPalette.value,
+        dark = _darkPalette.value,
+      )
+    val next = listOf(created) + _savedCustomThemes.value
+    _savedCustomThemes.value = next
+    prefs.edit().putString(KEY_SAVED_THEMES, SavedCustomThemeCodec.encode(next)).apply()
+    return created
+  }
+
+  override fun applySavedCustomTheme(id: String): SavedCustomTheme? {
+    val match = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
+    setPalette(isDark = false, palette = match.toLightCustomPalette())
+    setPalette(isDark = true, palette = match.toDarkCustomPalette())
+    return match
+  }
+
+  override fun updateSavedCustomTheme(
+    id: String,
+    newName: String,
+    overwriteWithCurrentColors: Boolean,
+  ): SavedCustomTheme? {
+    val cleanName = newName.trim()
+    if (cleanName.isEmpty()) return null
+    var updatedTheme: SavedCustomTheme? = null
+    val next =
+      _savedCustomThemes.value.map { item ->
+        if (item.id == id) {
+          val replaced =
+            if (overwriteWithCurrentColors) {
+              SavedCustomTheme.create(
+                id = item.id,
+                name = cleanName,
+                light = _lightPalette.value,
+                dark = _darkPalette.value,
+              )
+            } else {
+              item.copy(name = cleanName, updatedAtMillis = System.currentTimeMillis())
+            }
+          updatedTheme = replaced
+          replaced
+        } else {
+          item
+        }
+      }
+    if (updatedTheme != null) {
+      _savedCustomThemes.value = next
+      prefs.edit().putString(KEY_SAVED_THEMES, SavedCustomThemeCodec.encode(next)).apply()
+    }
+    return updatedTheme
+  }
+
+  override fun duplicateSavedCustomTheme(
+    id: String,
+    copyNameFormatter: (String) -> String,
+  ): SavedCustomTheme? {
+    val source = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
+    val copy =
+      source.copy(
+        id = UUID.randomUUID().toString(),
+        name = copyNameFormatter(source.name).trim(),
+        updatedAtMillis = System.currentTimeMillis(),
+      )
+    val next = listOf(copy) + _savedCustomThemes.value
+    _savedCustomThemes.value = next
+    prefs.edit().putString(KEY_SAVED_THEMES, SavedCustomThemeCodec.encode(next)).apply()
+    return copy
+  }
+
+  override fun deleteSavedCustomTheme(id: String): SavedCustomTheme? {
+    val target = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
+    val next = _savedCustomThemes.value.filterNot { it.id == id }
+    _savedCustomThemes.value = next
+    prefs.edit().putString(KEY_SAVED_THEMES, SavedCustomThemeCodec.encode(next)).apply()
+    return target
+  }
+
   override fun setClipboardAutoClearEnabled(enabled: Boolean) {
     prefs.edit().putBoolean(KEY_CLIPBOARD_AUTO_CLEAR, enabled).apply()
     _clipboardAutoClearEnabled.value = enabled
+  }
+
+  override fun setGithubRepositorySlug(slug: String) {
+    val clean = slug.trim()
+    prefs.edit().putString(KEY_GITHUB_REPO, clean).apply()
+    _githubRepositorySlug.value = clean
   }
 
   private fun readPalette(isDark: Boolean): CustomThemePalette {
@@ -699,10 +939,14 @@ class SharedPrefsAppPreferencesRepository(context: Context) : AppPreferencesRepo
     const val KEY_THEME = "theme_pref"
     const val KEY_DYNAMIC_COLOR = "dynamic_color"
     const val KEY_CLIPBOARD_AUTO_CLEAR = "clipboard_auto_clear"
+    const val KEY_SAVED_THEMES = "saved_custom_themes_v1"
+    const val KEY_GITHUB_REPO = "github_repo_slug_v1"
   }
 }
 
-class InMemoryAppPreferencesRepository : AppPreferencesRepository {
+class InMemoryAppPreferencesRepository(
+  initialGithubRepo: String = BuildConfig.GITHUB_REPOSITORY.trim(),
+) : AppPreferencesRepository {
   private val _themePreference = MutableStateFlow(ThemePreference.SYSTEM)
   override val themePreference: StateFlow<ThemePreference> = _themePreference.asStateFlow()
 
@@ -715,9 +959,16 @@ class InMemoryAppPreferencesRepository : AppPreferencesRepository {
   private val _darkPalette = MutableStateFlow(CustomThemePalette.DEFAULT_DARK)
   override val darkPalette: StateFlow<CustomThemePalette> = _darkPalette.asStateFlow()
 
+  private val _savedCustomThemes = MutableStateFlow<List<SavedCustomTheme>>(emptyList())
+  override val savedCustomThemes: StateFlow<List<SavedCustomTheme>> =
+    _savedCustomThemes.asStateFlow()
+
   private val _clipboardAutoClearEnabled = MutableStateFlow(true)
   override val clipboardAutoClearEnabled: StateFlow<Boolean> =
     _clipboardAutoClearEnabled.asStateFlow()
+
+  private val _githubRepositorySlug = MutableStateFlow(initialGithubRepo)
+  override val githubRepositorySlug: StateFlow<String> = _githubRepositorySlug.asStateFlow()
 
   override fun setThemePreference(preference: ThemePreference) {
     _themePreference.value = preference
@@ -749,8 +1000,87 @@ class InMemoryAppPreferencesRepository : AppPreferencesRepository {
     setPalette(isDark, CustomThemePalette.defaultFor(isDark))
   }
 
+  override fun saveCustomTheme(name: String): SavedCustomTheme? {
+    val cleanName = name.trim()
+    if (cleanName.isEmpty()) return null
+    val created =
+      SavedCustomTheme.create(
+        id = UUID.randomUUID().toString(),
+        name = cleanName,
+        light = _lightPalette.value,
+        dark = _darkPalette.value,
+      )
+    _savedCustomThemes.update { listOf(created) + it }
+    return created
+  }
+
+  override fun applySavedCustomTheme(id: String): SavedCustomTheme? {
+    val match = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
+    _lightPalette.value = match.toLightCustomPalette()
+    _darkPalette.value = match.toDarkCustomPalette()
+    _dynamicColorEnabled.value = false
+    return match
+  }
+
+  override fun updateSavedCustomTheme(
+    id: String,
+    newName: String,
+    overwriteWithCurrentColors: Boolean,
+  ): SavedCustomTheme? {
+    val cleanName = newName.trim()
+    if (cleanName.isEmpty()) return null
+    var updatedTheme: SavedCustomTheme? = null
+    _savedCustomThemes.update { current ->
+      current.map { item ->
+        if (item.id == id) {
+          val next =
+            if (overwriteWithCurrentColors) {
+              SavedCustomTheme.create(
+                id = item.id,
+                name = cleanName,
+                light = _lightPalette.value,
+                dark = _darkPalette.value,
+              )
+            } else {
+              item.copy(name = cleanName, updatedAtMillis = System.currentTimeMillis())
+            }
+          updatedTheme = next
+          next
+        } else {
+          item
+        }
+      }
+    }
+    return updatedTheme
+  }
+
+  override fun duplicateSavedCustomTheme(
+    id: String,
+    copyNameFormatter: (String) -> String,
+  ): SavedCustomTheme? {
+    val source = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
+    val copy =
+      source.copy(
+        id = UUID.randomUUID().toString(),
+        name = copyNameFormatter(source.name).trim(),
+        updatedAtMillis = System.currentTimeMillis(),
+      )
+    _savedCustomThemes.update { listOf(copy) + it }
+    return copy
+  }
+
+  override fun deleteSavedCustomTheme(id: String): SavedCustomTheme? {
+    val target = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
+    _savedCustomThemes.update { current -> current.filterNot { it.id == id } }
+    return target
+  }
+
   override fun setClipboardAutoClearEnabled(enabled: Boolean) {
     _clipboardAutoClearEnabled.value = enabled
+  }
+
+  override fun setGithubRepositorySlug(slug: String) {
+    _githubRepositorySlug.value = slug.trim()
   }
 }
 

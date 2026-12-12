@@ -755,6 +755,10 @@ class VaultViewModelFactory(
           csvExportManager = csvExportManager,
           metaStore = metaStore,
         ) as T
+      modelClass.isAssignableFrom(UpdatesViewModel::class.java) ->
+        UpdatesViewModel(
+          preferencesRepository = appPreferencesRepository,
+        ) as T
       else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }
   }

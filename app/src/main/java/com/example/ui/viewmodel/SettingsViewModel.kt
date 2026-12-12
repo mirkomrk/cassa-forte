@@ -9,6 +9,7 @@ import com.example.data.security.VaultAuthRepository
 import com.example.data.security.VaultCryptoEngine
 import com.example.data.security.VaultSessionManager
 import com.example.model.CustomThemePalette
+import com.example.model.SavedCustomTheme
 import com.example.model.ThemeColorSlot
 import com.example.model.ThemePreference
 import com.example.model.ThemePreset
@@ -62,17 +63,38 @@ private data class SettingsAuthSnapshot(
   val autoLockTimeoutSeconds: Int,
 )
 
+sealed interface SavedThemeDialogState {
+  data class Create(
+    val nameInput: String = "",
+    val showNameError: Boolean = false,
+  ) : SavedThemeDialogState
+
+  data class Edit(
+    val themeId: String,
+    val nameInput: String,
+    val overwriteWithCurrentColors: Boolean = false,
+    val showNameError: Boolean = false,
+  ) : SavedThemeDialogState
+
+  data class ConfirmDelete(
+    val theme: SavedCustomTheme,
+  ) : SavedThemeDialogState
+}
+
 private data class SettingsAppearanceSnapshot(
   val themePreference: ThemePreference,
   val dynamicColorEnabled: Boolean,
   val lightPalette: CustomThemePalette,
   val darkPalette: CustomThemePalette,
   val editingDarkPalette: Boolean,
+  val savedThemes: List<SavedCustomTheme>,
 )
 
 private data class SettingsTransientState(
   val activeColorPickerSlot: ThemeColorSlot? = null,
+  val savedThemeDialog: SavedThemeDialogState? = null,
   val snackbarMessageRes: Int? = null,
+  val snackbarMessageArg: String? = null,
   val snackbarMessageText: String? = null,
 )
 
@@ -82,7 +104,10 @@ data class SettingsUiState(
   val lightPalette: CustomThemePalette = CustomThemePalette.DEFAULT_LIGHT,
   val darkPalette: CustomThemePalette = CustomThemePalette.DEFAULT_DARK,
   val editingDarkPalette: Boolean = false,
+  val savedCustomThemes: List<SavedCustomTheme> = emptyList(),
+  val activeSavedThemeId: String? = null,
   val activeColorPickerSlot: ThemeColorSlot? = null,
+  val savedThemeDialog: SavedThemeDialogState? = null,
   val contrastWarnings: List<ContrastWarning> = emptyList(),
   val isBiometricAvailable: Boolean = false,
   val isBiometricEnabled: Boolean = false,
@@ -93,6 +118,7 @@ data class SettingsUiState(
   val clipboardClearPreviewEnabled: Boolean = false,
   val securityModal: SecurityModalState? = null,
   val snackbarMessageRes: Int? = null,
+  val snackbarMessageArg: String? = null,
   val snackbarMessageText: String? = null,
 ) {
   val activeEditingPalette: CustomThemePalette
@@ -132,7 +158,7 @@ class SettingsViewModel(
       )
     }
 
-  private val appearanceSnapshotFlow =
+  private val baseAppearanceFlow =
     combine(
       preferencesRepository.themePreference,
       preferencesRepository.dynamicColorEnabled,
@@ -146,7 +172,13 @@ class SettingsViewModel(
         lightPalette = lightPalette,
         darkPalette = darkPalette,
         editingDarkPalette = editingDark,
+        savedThemes = emptyList(),
       )
+    }
+
+  private val appearanceSnapshotFlow =
+    combine(baseAppearanceFlow, preferencesRepository.savedCustomThemes) { base, savedThemes ->
+      base.copy(savedThemes = savedThemes)
     }
 
   val uiState: StateFlow<SettingsUiState> =
@@ -160,13 +192,25 @@ class SettingsViewModel(
       val editedPalette =
         if (appearance.editingDarkPalette) appearance.darkPalette else appearance.lightPalette
       val warnings = ThemeContrastChecker.auditPalette(editedPalette)
+      val activeSavedId =
+        if (!appearance.dynamicColorEnabled) {
+          appearance.savedThemes.firstOrNull { saved ->
+            saved.toLightCustomPalette() == appearance.lightPalette &&
+              saved.toDarkCustomPalette() == appearance.darkPalette
+          }?.id
+        } else {
+          null
+        }
       SettingsUiState(
         themePreference = appearance.themePreference,
         dynamicColorEnabled = appearance.dynamicColorEnabled,
         lightPalette = appearance.lightPalette,
         darkPalette = appearance.darkPalette,
         editingDarkPalette = appearance.editingDarkPalette,
+        savedCustomThemes = appearance.savedThemes,
+        activeSavedThemeId = activeSavedId,
         activeColorPickerSlot = transient.activeColorPickerSlot,
+        savedThemeDialog = transient.savedThemeDialog,
         contrastWarnings = warnings,
         isBiometricAvailable = authRepository.isStrongBiometricAvailable(),
         isBiometricEnabled = authSnap.isBiometricEnabled,
@@ -177,6 +221,7 @@ class SettingsViewModel(
         clipboardClearPreviewEnabled = clipboardAutoClear,
         securityModal = modal,
         snackbarMessageRes = transient.snackbarMessageRes,
+        snackbarMessageArg = transient.snackbarMessageArg,
         snackbarMessageText = transient.snackbarMessageText,
       )
     }.stateIn(
@@ -189,6 +234,7 @@ class SettingsViewModel(
           lightPalette = preferencesRepository.lightPalette.value,
           darkPalette = preferencesRepository.darkPalette.value,
           editingDarkPalette = editingDarkFlow.value,
+          savedCustomThemes = preferencesRepository.savedCustomThemes.value,
           contrastWarnings =
             ThemeContrastChecker.auditPalette(
               if (editingDarkFlow.value) preferencesRepository.darkPalette.value
@@ -259,6 +305,147 @@ class SettingsViewModel(
       it.copy(
         activeColorPickerSlot = null,
         snackbarMessageRes = R.string.custom_theme_reset_all_done,
+        snackbarMessageArg = null,
+        snackbarMessageText = null,
+      )
+    }
+  }
+
+  // ---- Saved Custom Themes ("Salva tema") ----
+
+  fun openSaveCustomThemeDialog() {
+    transientState.update {
+      it.copy(savedThemeDialog = SavedThemeDialogState.Create(nameInput = ""))
+    }
+  }
+
+  fun openEditSavedCustomThemeDialog(theme: SavedCustomTheme) {
+    transientState.update {
+      it.copy(
+        savedThemeDialog =
+          SavedThemeDialogState.Edit(
+            themeId = theme.id,
+            nameInput = theme.name,
+            overwriteWithCurrentColors = false,
+          )
+      )
+    }
+  }
+
+  fun onSavedThemeNameChanged(name: String) {
+    transientState.update { state ->
+      val nextDialog =
+        when (val dialog = state.savedThemeDialog) {
+          is SavedThemeDialogState.Create -> dialog.copy(nameInput = name, showNameError = false)
+          is SavedThemeDialogState.Edit -> dialog.copy(nameInput = name, showNameError = false)
+          else -> dialog
+        }
+      state.copy(savedThemeDialog = nextDialog)
+    }
+  }
+
+  fun onSavedThemeOverwriteColorsChanged(overwrite: Boolean) {
+    transientState.update { state ->
+      val dialog = state.savedThemeDialog
+      if (dialog is SavedThemeDialogState.Edit) {
+        state.copy(savedThemeDialog = dialog.copy(overwriteWithCurrentColors = overwrite))
+      } else {
+        state
+      }
+    }
+  }
+
+  fun confirmSavedThemeDialog() {
+    when (val dialog = transientState.value.savedThemeDialog) {
+      is SavedThemeDialogState.Create -> {
+        val clean = dialog.nameInput.trim()
+        if (clean.isEmpty()) {
+          transientState.update {
+            it.copy(savedThemeDialog = dialog.copy(showNameError = true))
+          }
+          return
+        }
+        val saved = preferencesRepository.saveCustomTheme(clean)
+        transientState.update {
+          it.copy(
+            savedThemeDialog = null,
+            snackbarMessageRes = if (saved != null) R.string.custom_theme_saved_snackbar else null,
+            snackbarMessageArg = saved?.name,
+            snackbarMessageText = null,
+          )
+        }
+      }
+      is SavedThemeDialogState.Edit -> {
+        val clean = dialog.nameInput.trim()
+        if (clean.isEmpty()) {
+          transientState.update {
+            it.copy(savedThemeDialog = dialog.copy(showNameError = true))
+          }
+          return
+        }
+        val updated =
+          preferencesRepository.updateSavedCustomTheme(
+            id = dialog.themeId,
+            newName = clean,
+            overwriteWithCurrentColors = dialog.overwriteWithCurrentColors,
+          )
+        transientState.update {
+          it.copy(
+            savedThemeDialog = null,
+            snackbarMessageRes = if (updated != null) R.string.custom_theme_updated_snackbar else null,
+            snackbarMessageArg = updated?.name,
+            snackbarMessageText = null,
+          )
+        }
+      }
+      else -> Unit
+    }
+  }
+
+  fun dismissSavedThemeDialog() {
+    transientState.update { it.copy(savedThemeDialog = null) }
+  }
+
+  fun applySavedCustomTheme(themeId: String) {
+    val applied = preferencesRepository.applySavedCustomTheme(themeId) ?: return
+    transientState.update {
+      it.copy(
+        snackbarMessageRes = R.string.custom_theme_applied_snackbar,
+        snackbarMessageArg = applied.name,
+        snackbarMessageText = null,
+      )
+    }
+  }
+
+  fun duplicateSavedCustomTheme(
+    themeId: String,
+    copyNameFormatter: (String) -> String = { "$it (copia)" },
+  ) {
+    val duplicated =
+      preferencesRepository.duplicateSavedCustomTheme(themeId, copyNameFormatter) ?: return
+    transientState.update {
+      it.copy(
+        snackbarMessageRes = R.string.custom_theme_duplicated_snackbar,
+        snackbarMessageArg = duplicated.name,
+        snackbarMessageText = null,
+      )
+    }
+  }
+
+  fun requestDeleteSavedCustomTheme(theme: SavedCustomTheme) {
+    transientState.update {
+      it.copy(savedThemeDialog = SavedThemeDialogState.ConfirmDelete(theme))
+    }
+  }
+
+  fun confirmDeleteSavedCustomTheme() {
+    val dialog = transientState.value.savedThemeDialog as? SavedThemeDialogState.ConfirmDelete ?: return
+    val deleted = preferencesRepository.deleteSavedCustomTheme(dialog.theme.id)
+    transientState.update {
+      it.copy(
+        savedThemeDialog = null,
+        snackbarMessageRes = if (deleted != null) R.string.custom_theme_deleted_snackbar else null,
+        snackbarMessageArg = deleted?.name,
         snackbarMessageText = null,
       )
     }
@@ -282,7 +469,9 @@ class SettingsViewModel(
   }
 
   fun consumeSnackbar() {
-    transientState.update { it.copy(snackbarMessageRes = null, snackbarMessageText = null) }
+    transientState.update {
+      it.copy(snackbarMessageRes = null, snackbarMessageArg = null, snackbarMessageText = null)
+    }
   }
 
   // ---- Biometric Settings ----

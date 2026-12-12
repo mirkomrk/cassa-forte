@@ -230,6 +230,122 @@ class VaultThemeCustomizationTest {
     assertEquals(preset.darkPalette.borderArgb, darkScheme.outline.toArgbLong())
   }
 
+  @Test
+  fun `SavedCustomThemes persist across DataStore restarts and preserve light dark system mode separation`() =
+    runTest(testDispatcher) {
+      val prefsFile = File(tempFolder.root, "cassaforte_saved_themes_test.preferences_pb")
+      val scope1 = CoroutineScope(SupervisorJob() + testDispatcher)
+      val dataStore1 =
+        PreferenceDataStoreFactory.create(scope = scope1, produceFile = { prefsFile })
+      val repo1 =
+        DataStoreAppPreferencesRepository(dataStore = dataStore1, ioDispatcher = testDispatcher)
+      repo1.awaitLoaded()
+
+      val customLight =
+        CustomThemePalette(
+          primaryButtonArgb = 0xFF102030,
+          secondaryArgb = 0xFF203040,
+          primaryTextArgb = 0xFF050505,
+          secondaryTextArgb = 0xFF445566,
+          selectedButtonArgb = 0xFF1A3A5A,
+          selectedButtonTextArgb = 0xFFFFFFFF,
+          borderArgb = 0xFFCCDDEE,
+          iconArgb = 0xFF112233,
+          backgroundArgb = 0xFFF5F7FA,
+          surfaceArgb = 0xFFFFFFFF,
+        )
+      val customDark =
+        CustomThemePalette(
+          primaryButtonArgb = 0xFF90CAF9,
+          secondaryArgb = 0xFF78909C,
+          primaryTextArgb = 0xFFECEFF1,
+          secondaryTextArgb = 0xFFB0BEC5,
+          selectedButtonArgb = 0xFF64B5F6,
+          selectedButtonTextArgb = 0xFF0A1929,
+          borderArgb = 0xFF263238,
+          iconArgb = 0xFFCFD8DC,
+          backgroundArgb = 0xFF0A0E14,
+          surfaceArgb = 0xFF131A24,
+        )
+
+      repo1.setThemePreference(ThemePreference.SYSTEM)
+      repo1.setPalette(isDark = false, palette = customLight)
+      repo1.setPalette(isDark = true, palette = customDark)
+
+      val saved = repo1.saveCustomTheme("Notte Artica")
+      assertNotNull(saved)
+      repo1.resetPaletteToDefault(isDark = false)
+      repo1.resetPaletteToDefault(isDark = true)
+      repo1.flush()
+      scope1.cancel()
+
+      // Reopen DataStore on fresh repository instance simulating app restart
+      val scope2 = CoroutineScope(SupervisorJob() + testDispatcher)
+      val dataStore2 =
+        PreferenceDataStoreFactory.create(scope = scope2, produceFile = { prefsFile })
+      val repo2 =
+        DataStoreAppPreferencesRepository(dataStore = dataStore2, ioDispatcher = testDispatcher)
+      repo2.awaitLoaded()
+
+      assertEquals(1, repo2.savedCustomThemes.value.size)
+      val reloaded = repo2.savedCustomThemes.value.first()
+      assertEquals("Notte Artica", reloaded.name)
+      assertEquals(customLight, reloaded.toLightCustomPalette())
+      assertEquals(customDark, reloaded.toDarkCustomPalette())
+
+      // Apply saved theme: applies both palettes immediately while keeping ThemePreference.SYSTEM intact
+      repo2.applySavedCustomTheme(reloaded.id)
+      assertEquals(ThemePreference.SYSTEM, repo2.themePreference.value)
+      assertEquals(customLight, repo2.lightPalette.value)
+      assertEquals(customDark, repo2.darkPalette.value)
+      scope2.cancel()
+    }
+
+  @Test
+  fun `SettingsViewModel supports save apply edit duplicate and delete of custom themes`() =
+    runTest(testDispatcher) {
+      val prefsRepo = InMemoryAppPreferencesRepository()
+      val authRepo =
+        VaultAuthRepository(
+          storage = com.example.data.security.InMemoryAuthStorage(),
+          pbkdf2Iterations = 1_000,
+        )
+      val sessionManager = VaultSessionManager(authRepository = authRepo)
+      val viewModel = SettingsViewModel(prefsRepo, authRepo, sessionManager)
+
+      viewModel.onThemeSelected(ThemePreference.LIGHT)
+      viewModel.onUpdatePaletteColor(ThemeColorSlot.BACKGROUND, 0xFFF0F4F8L)
+      viewModel.openSaveCustomThemeDialog()
+      viewModel.onSavedThemeNameChanged("Oceano Chiaro")
+      viewModel.confirmSavedThemeDialog()
+      advanceUntilIdle()
+
+      assertEquals(1, prefsRepo.savedCustomThemes.value.size)
+      val firstTheme = prefsRepo.savedCustomThemes.value.first()
+      assertEquals("Oceano Chiaro", firstTheme.name)
+
+      // Duplicate theme
+      viewModel.duplicateSavedCustomTheme(firstTheme.id)
+      advanceUntilIdle()
+      assertEquals(2, prefsRepo.savedCustomThemes.value.size)
+
+      // Edit name without overwriting colors
+      viewModel.openEditSavedCustomThemeDialog(firstTheme)
+      viewModel.onSavedThemeNameChanged("Oceano Rivisto")
+      viewModel.onSavedThemeOverwriteColorsChanged(false)
+      viewModel.confirmSavedThemeDialog()
+      advanceUntilIdle()
+      assertTrue(prefsRepo.savedCustomThemes.value.any { it.name == "Oceano Rivisto" })
+
+      // Delete with confirmation
+      val toDelete = prefsRepo.savedCustomThemes.value.first { it.name == "Oceano Rivisto" }
+      viewModel.requestDeleteSavedCustomTheme(toDelete)
+      viewModel.confirmDeleteSavedCustomTheme()
+      advanceUntilIdle()
+      assertEquals(1, prefsRepo.savedCustomThemes.value.size)
+      assertEquals(ThemePreference.LIGHT, prefsRepo.themePreference.value)
+    }
+
   private fun androidx.compose.ui.graphics.Color.toArgbLong(): Long {
     val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255).toLong()
     val r = (red * 255f + 0.5f).toInt().coerceIn(0, 255).toLong()

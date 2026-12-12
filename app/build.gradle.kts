@@ -15,12 +15,17 @@ android {
   defaultConfig {
     val overrideVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull()
     val overrideVersionName = providers.gradleProperty("versionName").orNull?.takeIf { it.isNotBlank() }
+    val githubRepo =
+      (providers.gradleProperty("githubRepo").orNull ?: System.getenv("GITHUB_REPOSITORY") ?: "").trim()
+    val escapedGithubRepo = githubRepo.replace("\\", "\\\\").replace("\"", "\\\"")
 
     applicationId = "com.aistudio.vault.mrxkqp"
     minSdk = 24
     targetSdk = 36
     versionCode = overrideVersionCode ?: 1
-    versionName = overrideVersionName ?: "1.0.0"
+    versionName = overrideVersionName ?: "1.0.0-beta"
+
+    buildConfigField("String", "GITHUB_REPOSITORY", "\"$escapedGithubRepo\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -159,12 +164,12 @@ tasks.register<Copy>("packageCassaForteReleaseApk") {
   dependsOn("assembleRelease")
   from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
   into(layout.buildDirectory.dir("outputs/release-artifacts"))
-  rename { "CassaForte-release.apk" }
+  rename { "CassaForte-v${android.defaultConfig.versionName}.apk" }
 }
 
 tasks.register<Copy>("packageCassaForteReleaseAab") {
   dependsOn("bundleRelease")
   from(layout.buildDirectory.file("outputs/bundle/release/app-release.aab"))
   into(layout.buildDirectory.dir("outputs/release-artifacts"))
-  rename { "CassaForte-${android.defaultConfig.versionName}.aab" }
+  rename { "CassaForte-v${android.defaultConfig.versionName}.aab" }
 }
