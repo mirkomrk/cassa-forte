@@ -107,7 +107,7 @@ fun CredentialIconSelectorSection(
         ) {
           ServiceIconBadge(
             iconType = iconType,
-            serviceName = serviceName.ifBlank { "CASSA FORTE" },
+            serviceName = serviceName.ifBlank { "Cassa Forte" },
             iconSource = iconSource,
             customIconPath = customIconPath,
             size = 56.dp,

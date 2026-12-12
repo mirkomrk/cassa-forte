@@ -44,6 +44,8 @@ object VaultRoutes {
 @Composable
 fun VaultNavGraph(appContainer: VaultAppContainer) {
   val navController = rememberNavController()
+  val clipboardAutoClearEnabled by
+    appContainer.appPreferencesRepository.clipboardAutoClearEnabled.collectAsStateWithLifecycle()
   val factory =
     VaultViewModelFactory(
       credentialRepository = appContainer.credentialRepository,
@@ -55,6 +57,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
       sessionManager = appContainer.sessionManager,
       backupManager = appContainer.backupManager,
       csvExportManager = appContainer.csvExportManager,
+      metaStore = appContainer.metaStore,
     )
 
   NavHost(
@@ -232,6 +235,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onInstalledAppSelected = viewModel::onInstalledAppSelected,
         onRemoveCustomIcon = viewModel::onRemoveCustomIcon,
         onDismissIconError = viewModel::dismissIconError,
+        clipboardAutoClearEnabled = clipboardAutoClearEnabled,
       )
     }
 

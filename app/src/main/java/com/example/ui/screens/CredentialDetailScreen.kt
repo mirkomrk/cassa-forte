@@ -60,16 +60,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.icons.IconPackEntry
 import com.example.data.icons.IconPackInfo
 import com.example.data.icons.InstalledAppInfo
+import com.example.data.security.VaultClipboardHelper
 import com.example.model.ServiceIconType
 import com.example.ui.components.CredentialIconSelectorSection
 import com.example.ui.components.IconPackPickerSheet
@@ -106,11 +106,12 @@ fun CredentialDetailScreen(
   onInstalledAppSelected: (InstalledAppInfo) -> Unit,
   onRemoveCustomIcon: () -> Unit,
   onDismissIconError: () -> Unit,
+  clipboardAutoClearEnabled: Boolean = true,
 ) {
   val customColors = VaultThemeColors.current
+  val context = LocalContext.current
   val snackbarHostState = remember { SnackbarHostState() }
   val coroutineScope = rememberCoroutineScope()
-  val clipboardManager = LocalClipboardManager.current
   val copiedTemplate = stringResource(R.string.detail_copied_message)
   val iconErrorText = stringResource(R.string.icon_error_loading_image)
 
@@ -121,8 +122,17 @@ fun CredentialDetailScreen(
     }
   }
 
-  fun copyWithFeedback(label: String, value: String) {
-    clipboardManager.setText(AnnotatedString(value))
+  fun copyWithFeedback(label: String, value: String, isSensitive: Boolean = false) {
+    if (isSensitive) {
+      VaultClipboardHelper.copySensitive(
+        context = context,
+        label = label,
+        text = value,
+        autoClearEnabled = clipboardAutoClearEnabled,
+      )
+    } else {
+      VaultClipboardHelper.copyPlain(context = context, label = label, text = value)
+    }
     coroutineScope.launch {
       snackbarHostState.currentSnackbarData?.dismiss()
       snackbarHostState.showSnackbar(String.format(copiedTemplate, label))
@@ -448,7 +458,13 @@ fun CredentialDetailScreen(
                   }
 
                   IconButton(
-                    onClick = { copyWithFeedback(passwordLabel, credential.password) },
+                    onClick = {
+                      copyWithFeedback(
+                        label = passwordLabel,
+                        value = credential.password,
+                        isSensitive = true,
+                      )
+                    },
                     modifier =
                       Modifier
                         .minimumInteractiveComponentSize()

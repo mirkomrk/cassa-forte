@@ -17,7 +17,7 @@ android {
     minSdk = 24
     targetSdk = 36
     versionCode = 1
-    versionName = "1.0"
+    versionName = "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -43,7 +43,8 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -142,4 +143,25 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
+}
+
+tasks.register<Copy>("packageCassaForteDebugApk") {
+  dependsOn("assembleDebug")
+  from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+  into(layout.buildDirectory.dir("outputs/release-artifacts"))
+  rename { "CassaForte-debug.apk" }
+}
+
+tasks.register<Copy>("packageCassaForteReleaseApk") {
+  dependsOn("assembleRelease")
+  from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
+  into(layout.buildDirectory.dir("outputs/release-artifacts"))
+  rename { "CassaForte-release.apk" }
+}
+
+tasks.register<Copy>("packageCassaForteReleaseAab") {
+  dependsOn("bundleRelease")
+  from(layout.buildDirectory.file("outputs/bundle/release/app-release.aab"))
+  into(layout.buildDirectory.dir("outputs/release-artifacts"))
+  rename { "CassaForte-${android.defaultConfig.versionName}.aab" }
 }

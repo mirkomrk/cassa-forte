@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.AppPreferencesRepository
 import com.example.data.CredentialRepository
+import com.example.data.VaultMetaStore
 import com.example.data.icons.IconPackEntry
 import com.example.data.icons.IconPackInfo
 import com.example.data.icons.IconPackProvider
@@ -710,6 +711,7 @@ class VaultViewModelFactory(
   private val sessionManager: VaultSessionManager? = null,
   private val backupManager: com.example.data.security.VaultBackupManager? = null,
   private val csvExportManager: VaultCsvExportManager? = null,
+  private val metaStore: VaultMetaStore? = null,
   private val credentialId: String? = null,
 ) : ViewModelProvider.Factory {
   @Suppress("UNCHECKED_CAST")
@@ -751,6 +753,7 @@ class VaultViewModelFactory(
           repository = credentialRepository,
           backupManager = requireNotNull(backupManager),
           csvExportManager = csvExportManager,
+          metaStore = metaStore,
         ) as T
       else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

@@ -440,6 +440,7 @@ fun SettingsScreen(
       onBiometricVerified = onModalBiometricVerified,
       onBiometricError = onBiometricError,
       onDismiss = onDismissSecurityModal,
+      clipboardAutoClearEnabled = uiState.clipboardClearPreviewEnabled,
     )
   }
 }

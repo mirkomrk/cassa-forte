@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">CASSA FORTE</string>
+    <string name="app_name">Cassa Forte</string>
 
     <!-- Navigazione e Barra Superiore -->
     <string name="cd_back">Torna indietro</string>
@@ -13,7 +13,7 @@
     <string name="cd_copy_password">Copia password</string>
     <string name="cd_copy_url">Copia indirizzo URL</string>
     <string name="cd_service_icon">Icona servizio %1$s</string>
-    <string name="cd_vault_shield">Logo CASSA FORTE</string>
+    <string name="cd_vault_shield">Logo Cassa Forte</string>
     <string name="cd_favorite_toggle">Preferito</string>
     <string name="cd_edit_credential">Modifica credenziale</string>
 
@@ -34,7 +34,7 @@
     <!-- Aggiunta e Modifica Credenziale -->
     <string name="add_title">Nuova credenziale</string>
     <string name="edit_title">Modifica credenziale</string>
-    <string name="add_subtitle">Inserisci i dati del servizio da conservare in CASSA FORTE</string>
+    <string name="add_subtitle">Inserisci i dati del servizio da conservare in Cassa Forte</string>
     <string name="edit_subtitle">Aggiorna i campi della credenziale selezionata</string>
     <string name="add_service_label">Nome applicazione</string>
     <string name="add_service_placeholder">es. Banca Intesa, GitHub, Poste…</string>
@@ -88,7 +88,7 @@
     <string name="settings_biometric_desc">Impronta digitale con chiave hardware AndroidKeyStore</string>
     <string name="settings_biometric_unavailable">Biometria non disponibile o non configurata sul dispositivo</string>
     <string name="settings_autolock_title">Blocco automatico</string>
-    <string name="settings_autolock_desc">Blocca CASSA FORTE automaticamente dopo inattività</string>
+    <string name="settings_autolock_desc">Blocca Cassa Forte automaticamente dopo inattività</string>
     <string name="settings_autolock_timeout_label">Tempo di inattività</string>
     <string name="settings_autolock_30s">30 sec</string>
     <string name="settings_autolock_1m">1 min</string>
@@ -99,21 +99,18 @@
     <string name="settings_pattern_desc_enabled">Attiva come metodo alternativo di sblocco</string>
     <string name="settings_pattern_desc_disabled">Imposta una sequenza di almeno 4 punti</string>
     <string name="settings_pattern_disable">Disattiva sequenza</string>
-    <string name="settings_lock_now">Blocca CASSA FORTE ora</string>
+    <string name="settings_lock_now">Blocca Cassa Forte ora</string>
     <string name="settings_clipboard_title">Pulizia appunti</string>
-    <string name="settings_clipboard_desc">Svuota automaticamente le password copiate dopo 30 secondi</string>
+    <string name="settings_clipboard_desc">Nasconde la password negli appunti (Android 13+) e svuota dopo 30 secondi</string>
     <string name="settings_section_data">Dati e Backup</string>
     <string name="settings_backup_shortcut">Backup e ripristino</string>
     <string name="settings_backup_shortcut_desc">Gestisci esportazione cifrata e recupero</string>
-    <string name="settings_phase_badge">Anteprima</string>
-    <string name="settings_version_footer">CASSA FORTE • v1.0</string>
+    <string name="settings_version_footer">Cassa Forte • v1.0.0</string>
 
     <!-- Backup e Ripristino -->
     <string name="backup_title">Backup e ripristino</string>
     <string name="backup_hero_title">Proteggi i tuoi accessi</string>
-    <string name="backup_hero_subtitle">Interfaccia pronta per esportazione e ripristino cifrato nelle prossime fasi di sviluppo.</string>
     <string name="backup_status_label">Stato ultimo backup</string>
-    <string name="backup_status_value">Nessun backup reale attivo (Modalità anteprima)</string>
     <string name="backup_create_title">Crea backup locale</string>
     <string name="backup_create_desc">Esporta un archivio protetto delle credenziali salvate</string>
     <string name="backup_create_button">Esporta backup</string>
@@ -121,8 +118,7 @@
     <string name="backup_restore_desc">Importa un archivio .vault esistente sul dispositivo</string>
     <string name="backup_restore_button">Seleziona file</string>
     <string name="backup_auto_title">Promemoria backup periodico</string>
-    <string name="backup_auto_desc">Ricorda ogni settimana di salvare una copia di sicurezza</string>
-    <string name="backup_preview_snackbar">Funzione dimostrativa: il backup reale verrà collegato nella fase dedicata.</string>
+    <string name="backup_auto_desc">Salva la preferenza di promemoria settimanale per il backup</string>
 
     <!-- Icone Personalizzate -->
     <string name="icon_source_section_title">Icona della credenziale</string>
@@ -157,7 +153,7 @@
     <string name="icon_sheet_manage_title">Gestisci icona</string>
 
     <!-- Autenticazione e Configurazione Iniziale -->
-    <string name="auth_setup_title">Proteggi CASSA FORTE</string>
+    <string name="auth_setup_title">Proteggi Cassa Forte</string>
     <string name="auth_setup_subtitle">Configurazione obbligatoria: imposta un PIN personale di almeno 4 cifre per proteggere l\'accesso e la chiave di cifratura.</string>
     <string name="auth_setup_step_create_pin">Crea il PIN personale (min. 4 cifre)</string>
     <string name="auth_setup_step_confirm_pin">Conferma il PIN personale</string>
@@ -171,17 +167,17 @@
     <string name="auth_setup_biometric_ready">Impronta digitale pronta</string>
     <string name="auth_setup_enable_recovery">Genera chiave di recupero (consigliata)</string>
     <string name="auth_setup_recovery_ready">Chiave di recupero generata e pronta</string>
-    <string name="auth_setup_finish_button">Completa e apri CASSA FORTE</string>
+    <string name="auth_setup_finish_button">Completa e apri Cassa Forte</string>
     <string name="auth_setup_continue_button">Continua</string>
     <string name="auth_setup_back_step">Indietro</string>
 
-    <string name="auth_lock_title">CASSA FORTE è bloccata</string>
+    <string name="auth_lock_title">Cassa Forte è bloccata</string>
     <string name="auth_lock_subtitle_pin">Inserisci il PIN personale per sbloccare</string>
     <string name="auth_lock_subtitle_pattern">Traccia la tua sequenza grafica</string>
     <string name="auth_lock_method_pin">PIN</string>
     <string name="auth_lock_method_pattern">Sequenza</string>
     <string name="auth_lock_use_biometric">Sblocca con impronta</string>
-    <string name="auth_biometric_prompt_title">Sblocca CASSA FORTE</string>
+    <string name="auth_biometric_prompt_title">Sblocca Cassa Forte</string>
     <string name="auth_biometric_prompt_subtitle">Verifica la tua identità con l\'impronta digitale</string>
     <string name="auth_biometric_enroll_title">Attiva impronta digitale</string>
     <string name="auth_biometric_enroll_subtitle">Conferma con l\'impronta per proteggere la chiave di sblocco</string>
@@ -216,7 +212,7 @@
 
     <string name="lock_keystore_broken_banner">Chiave di sicurezza del dispositivo non disponibile. Usa la chiave di recupero oppure ripristina un backup cifrato.</string>
     <string name="lock_access_help_button">Chiave o PIN dimenticati?</string>
-    <string name="lock_recovery_sheet_title">Recupero accesso CASSA FORTE</string>
+    <string name="lock_recovery_sheet_title">Recupero accesso Cassa Forte</string>
     <string name="lock_recovery_sheet_subtitle">Se hai perso il PIN o la chiave del dispositivo, puoi recuperare l\'accesso senza scorciatoie crittografiche:</string>
     <string name="lock_recover_with_code_title">Usa chiave di recupero</string>
     <string name="lock_recover_with_code_desc">Inserisci il codice da 24 caratteri e imposta un nuovo PIN</string>
@@ -270,14 +266,14 @@
     <string name="csv_dialog_select_all">Seleziona tutte</string>
     <string name="csv_dialog_deselect_all">Deseleziona tutte</string>
     <string name="csv_dialog_warning_title">Attenzione: password non cifrate</string>
-    <string name="csv_dialog_warning_body">Il file CSV esportato conterrà tutte le password in chiaro, leggibili da chiunque abbia accesso al file o alle cartelle di destinazione. I dati originali salvati in CASSA FORTE resteranno invariati e cifrati.</string>
+    <string name="csv_dialog_warning_body">Il file CSV esportato conterrà tutte le password in chiaro, leggibili da chiunque abbia accesso al file o alle cartelle di destinazione. I dati originali salvati in Cassa Forte resteranno invariati e cifrati.</string>
     <string name="csv_dialog_confirm_checkbox">Confermo di voler esportare le password in chiaro su file CSV</string>
     <string name="csv_dialog_choose_destination">Scegli destinazione (.csv)</string>
     <string name="csv_error_none_selected">Seleziona almeno una credenziale da esportare.</string>
     <string name="csv_error_confirmation_required">Spunta la conferma esplicita prima di procedere.</string>
-    <string name="csv_error_vault_locked">Sblocca CASSA FORTE prima di esportare le credenziali.</string>
+    <string name="csv_error_vault_locked">Sblocca Cassa Forte prima di esportare le credenziali.</string>
     <string name="csv_export_success_title">Esportazione CSV completata</string>
-    <string name="csv_export_success_body">Esportate %1$d credenziali in formato CSV UTF-8. I dati originali in CASSA FORTE non sono stati modificati. Ricorda di custodire o eliminare il file dopo l\'uso.</string>
+    <string name="csv_export_success_body">Esportate %1$d credenziali in formato CSV UTF-8. I dati originali in Cassa Forte non sono stati modificati. Ricorda di custodire o eliminare il file dopo l\'uso.</string>
     <string name="csv_export_success_snackbar">Esportazione CSV completata (%1$d credenziali).</string>
     <string name="csv_export_done_button">Ho capito</string>
 
@@ -308,7 +304,7 @@
     <string name="csv_import_button">Seleziona CSV</string>
     <string name="csv_import_preview_title">Anteprima importazione CSV</string>
     <string name="csv_import_insecure_warning_title">Avviso: il CSV non è un formato sicuro</string>
-    <string name="csv_import_insecure_warning_body">I file CSV non sono cifrati né autenticati crittograficamente. Verifica i dati prima di importare: CASSA FORTE li cifrerà nel database locale, ma dovresti eliminare il CSV originale dopo l\'uso.</string>
+    <string name="csv_import_insecure_warning_body">I file CSV non sono cifrati né autenticati crittograficamente. Verifica i dati prima di importare: Cassa Forte li cifrerà nel database locale, ma dovresti eliminare il CSV originale dopo l\'uso.</string>
     <string name="csv_import_skipped_rows">%1$d righe incomplete ignorate</string>
     <string name="csv_import_confirm_checkbox">Confermo di aver verificato il file CSV e di volerlo importare</string>
     <string name="csv_import_confirm_button">Importa e cifra</string>

@@ -1,6 +1,6 @@
 {
-  "name": "CASSA FORTE",
-  "description": "CASSA FORTE - archivio personale per username e password",
+  "name": "Cassa Forte",
+  "description": "Cassa Forte - gestore credenziali personale offline con cifratura AES-256-GCM",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

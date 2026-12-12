@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
@@ -21,6 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.VaultAppContainer
+import com.example.data.security.VaultClipboardHelper
 import com.example.data.security.VaultGateState
 import com.example.ui.components.LocalExternalPickerActive
 import com.example.ui.navigation.VaultNavGraph
@@ -36,6 +38,10 @@ class MainActivity : FragmentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    window.setFlags(
+      WindowManager.LayoutParams.FLAG_SECURE,
+      WindowManager.LayoutParams.FLAG_SECURE,
+    )
     enableEdgeToEdge()
     setContent {
       val themePreference by
@@ -46,6 +52,8 @@ class MainActivity : FragmentActivity() {
         appContainer.appPreferencesRepository.lightPalette.collectAsStateWithLifecycle()
       val darkPalette by
         appContainer.appPreferencesRepository.darkPalette.collectAsStateWithLifecycle()
+      val clipboardAutoClearEnabled by
+        appContainer.appPreferencesRepository.clipboardAutoClearEnabled.collectAsStateWithLifecycle()
       val gateState by appContainer.sessionManager.gateState.collectAsStateWithLifecycle()
 
       val authFactory =
@@ -76,7 +84,10 @@ class MainActivity : FragmentActivity() {
 
       LaunchedEffect(gateState, lifecycleOwner) {
         when (gateState) {
-          VaultGateState.LOCKED -> authViewModel.syncLockState()
+          VaultGateState.LOCKED -> {
+            VaultClipboardHelper.clearTrackedIfPresent(applicationContext)
+            authViewModel.syncLockState()
+          }
           VaultGateState.UNLOCKED -> {
             while (true) {
               delay(1_000L)
@@ -128,6 +139,7 @@ class MainActivity : FragmentActivity() {
                 onGenerateRecoveryCode = authViewModel::generateSetupRecoveryCode,
                 onDismissRecoveryDialog = authViewModel::dismissSetupRecoveryDialog,
                 onCompleteSetup = authViewModel::completeSetup,
+                clipboardAutoClearEnabled = clipboardAutoClearEnabled,
               )
             }
             VaultGateState.LOCKED -> {

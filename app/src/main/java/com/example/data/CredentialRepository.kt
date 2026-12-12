@@ -59,6 +59,7 @@ interface AppPreferencesRepository {
   val dynamicColorEnabled: StateFlow<Boolean>
   val lightPalette: StateFlow<CustomThemePalette>
   val darkPalette: StateFlow<CustomThemePalette>
+  val clipboardAutoClearEnabled: StateFlow<Boolean>
 
   fun setThemePreference(preference: ThemePreference)
   fun setDynamicColorEnabled(enabled: Boolean)
@@ -66,6 +67,7 @@ interface AppPreferencesRepository {
   fun updatePaletteColor(isDark: Boolean, slot: ThemeColorSlot, argb: Long)
   fun resetPaletteColor(isDark: Boolean, slot: ThemeColorSlot)
   fun resetPaletteToDefault(isDark: Boolean)
+  fun setClipboardAutoClearEnabled(enabled: Boolean)
 }
 
 interface VaultMetaStore {
@@ -73,6 +75,8 @@ interface VaultMetaStore {
   fun setDemoSeeded(seeded: Boolean)
   fun getLastBackupTimestamp(): Long
   fun setLastBackupTimestamp(timestampMillis: Long)
+  fun isPeriodicBackupReminderEnabled(): Boolean = false
+  fun setPeriodicBackupReminderEnabled(enabled: Boolean) {}
 }
 
 class SharedPrefsVaultMetaStore(context: Context) : VaultMetaStore {
@@ -91,15 +95,24 @@ class SharedPrefsVaultMetaStore(context: Context) : VaultMetaStore {
     prefs.edit().putLong(KEY_LAST_BACKUP_TS, timestampMillis).apply()
   }
 
+  override fun isPeriodicBackupReminderEnabled(): Boolean =
+    prefs.getBoolean(KEY_PERIODIC_BACKUP_REMINDER, false)
+
+  override fun setPeriodicBackupReminderEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean(KEY_PERIODIC_BACKUP_REMINDER, enabled).apply()
+  }
+
   private companion object {
     const val KEY_DEMO_SEEDED = "demo_seeded_v1"
     const val KEY_LAST_BACKUP_TS = "last_backup_ts"
+    const val KEY_PERIODIC_BACKUP_REMINDER = "periodic_backup_reminder"
   }
 }
 
 class InMemoryVaultMetaStore : VaultMetaStore {
   private var demoSeeded = false
   private var lastBackupTs = 0L
+  private var periodicReminderEnabled = false
 
   override fun isDemoSeeded(): Boolean = demoSeeded
 
@@ -111,6 +124,12 @@ class InMemoryVaultMetaStore : VaultMetaStore {
 
   override fun setLastBackupTimestamp(timestampMillis: Long) {
     lastBackupTs = timestampMillis
+  }
+
+  override fun isPeriodicBackupReminderEnabled(): Boolean = periodicReminderEnabled
+
+  override fun setPeriodicBackupReminderEnabled(enabled: Boolean) {
+    periodicReminderEnabled = enabled
   }
 }
 
@@ -461,6 +480,10 @@ class DataStoreAppPreferencesRepository(
   private val _darkPalette = MutableStateFlow(CustomThemePalette.DEFAULT_DARK)
   override val darkPalette: StateFlow<CustomThemePalette> = _darkPalette.asStateFlow()
 
+  private val _clipboardAutoClearEnabled = MutableStateFlow(true)
+  override val clipboardAutoClearEnabled: StateFlow<Boolean> =
+    _clipboardAutoClearEnabled.asStateFlow()
+
   private val initialLoadJob: kotlinx.coroutines.Job =
     scope.launch {
       val prefs = dataStore.data.first()
@@ -469,6 +492,7 @@ class DataStoreAppPreferencesRepository(
         ThemePreference.entries.firstOrNull { it.name == prefs[KEY_THEME] }
           ?: ThemePreference.SYSTEM
       var loadedDynamic = prefs[KEY_DYNAMIC_COLOR] ?: false
+      val loadedClipboardAutoClear = prefs[KEY_CLIPBOARD_AUTO_CLEAR] ?: true
 
       if (!migrated && legacyContext != null) {
         val legacyPrefs =
@@ -490,6 +514,7 @@ class DataStoreAppPreferencesRepository(
             if (!hasLocalMutation) {
               mutable[KEY_THEME] = loadedTheme.name
               mutable[KEY_DYNAMIC_COLOR] = loadedDynamic
+              mutable[KEY_CLIPBOARD_AUTO_CLEAR] = loadedClipboardAutoClear
             }
           }
         }
@@ -500,6 +525,7 @@ class DataStoreAppPreferencesRepository(
         _dynamicColorEnabled.value = loadedDynamic
         _lightPalette.value = readPalette(prefs, isDark = false)
         _darkPalette.value = readPalette(prefs, isDark = true)
+        _clipboardAutoClearEnabled.value = loadedClipboardAutoClear
       }
     }
 
@@ -555,6 +581,12 @@ class DataStoreAppPreferencesRepository(
     setPalette(isDark = isDark, palette = CustomThemePalette.defaultFor(isDark))
   }
 
+  override fun setClipboardAutoClearEnabled(enabled: Boolean) {
+    hasLocalMutation = true
+    _clipboardAutoClearEnabled.value = enabled
+    schedulePersist()
+  }
+
   private fun schedulePersist() {
     scope.launch {
       initialLoadJob.join()
@@ -567,11 +599,13 @@ class DataStoreAppPreferencesRepository(
     val dynamicSnapshot = _dynamicColorEnabled.value
     val lightSnapshot = _lightPalette.value
     val darkSnapshot = _darkPalette.value
+    val clipboardSnapshot = _clipboardAutoClearEnabled.value
     persistMutex.withLock {
       dataStore.edit { mutable ->
         mutable[KEY_MIGRATED_LEGACY] = true
         mutable[KEY_THEME] = themeSnapshot.name
         mutable[KEY_DYNAMIC_COLOR] = dynamicSnapshot
+        mutable[KEY_CLIPBOARD_AUTO_CLEAR] = clipboardSnapshot
         writePalette(mutable, isDark = false, palette = lightSnapshot)
         writePalette(mutable, isDark = true, palette = darkSnapshot)
       }
@@ -604,6 +638,7 @@ class DataStoreAppPreferencesRepository(
     val KEY_MIGRATED_LEGACY = booleanPreferencesKey("migrated_legacy_v1")
     val KEY_THEME = stringPreferencesKey("theme_pref")
     val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+    val KEY_CLIPBOARD_AUTO_CLEAR = booleanPreferencesKey("clipboard_auto_clear")
 
     fun paletteKey(isDark: Boolean, slot: ThemeColorSlot): Preferences.Key<Long> {
       val prefix = if (isDark) "dark_" else "light_"
@@ -633,6 +668,11 @@ class SharedPrefsAppPreferencesRepository(context: Context) : AppPreferencesRepo
 
   private val _darkPalette = MutableStateFlow(readPalette(isDark = true))
   override val darkPalette: StateFlow<CustomThemePalette> = _darkPalette.asStateFlow()
+
+  private val _clipboardAutoClearEnabled =
+    MutableStateFlow(prefs.getBoolean(KEY_CLIPBOARD_AUTO_CLEAR, true))
+  override val clipboardAutoClearEnabled: StateFlow<Boolean> =
+    _clipboardAutoClearEnabled.asStateFlow()
 
   override fun setThemePreference(preference: ThemePreference) {
     prefs.edit().putString(KEY_THEME, preference.name).apply()
@@ -669,6 +709,11 @@ class SharedPrefsAppPreferencesRepository(context: Context) : AppPreferencesRepo
     setPalette(isDark, CustomThemePalette.defaultFor(isDark))
   }
 
+  override fun setClipboardAutoClearEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean(KEY_CLIPBOARD_AUTO_CLEAR, enabled).apply()
+    _clipboardAutoClearEnabled.value = enabled
+  }
+
   private fun readPalette(isDark: Boolean): CustomThemePalette {
     val defaults = CustomThemePalette.defaultFor(isDark)
     val prefix = if (isDark) "dark_" else "light_"
@@ -685,6 +730,7 @@ class SharedPrefsAppPreferencesRepository(context: Context) : AppPreferencesRepo
   private companion object {
     const val KEY_THEME = "theme_pref"
     const val KEY_DYNAMIC_COLOR = "dynamic_color"
+    const val KEY_CLIPBOARD_AUTO_CLEAR = "clipboard_auto_clear"
   }
 }
 
@@ -700,6 +746,10 @@ class InMemoryAppPreferencesRepository : AppPreferencesRepository {
 
   private val _darkPalette = MutableStateFlow(CustomThemePalette.DEFAULT_DARK)
   override val darkPalette: StateFlow<CustomThemePalette> = _darkPalette.asStateFlow()
+
+  private val _clipboardAutoClearEnabled = MutableStateFlow(true)
+  override val clipboardAutoClearEnabled: StateFlow<Boolean> =
+    _clipboardAutoClearEnabled.asStateFlow()
 
   override fun setThemePreference(preference: ThemePreference) {
     _themePreference.value = preference
@@ -729,6 +779,10 @@ class InMemoryAppPreferencesRepository : AppPreferencesRepository {
 
   override fun resetPaletteToDefault(isDark: Boolean) {
     setPalette(isDark, CustomThemePalette.defaultFor(isDark))
+  }
+
+  override fun setClipboardAutoClearEnabled(enabled: Boolean) {
+    _clipboardAutoClearEnabled.value = enabled
   }
 }
 

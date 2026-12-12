@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.CredentialRepository
+import com.example.data.VaultMetaStore
 import com.example.data.security.BackupDecryptResult
 import com.example.data.security.BackupOperationResult
 import com.example.data.security.BackupPreviewItem
@@ -126,9 +127,15 @@ class BackupViewModel(
   private val repository: CredentialRepository,
   private val backupManager: VaultBackupManager,
   private val csvExportManager: VaultCsvExportManager? = null,
+  private val metaStore: VaultMetaStore? = null,
 ) : ViewModel() {
 
-  private val transient = MutableStateFlow(BackupTransientState())
+  private val transient =
+    MutableStateFlow(
+      BackupTransientState(
+        periodicReminderEnabled = metaStore?.isPeriodicBackupReminderEnabled() ?: false,
+      )
+    )
   private val csvTransient = MutableStateFlow(CsvModalTransient())
   private var pendingUri: Uri? = null
   private var pendingConfirmedCsvLaunch: Boolean = false
@@ -197,6 +204,7 @@ class BackupViewModel(
     )
 
   fun onPeriodicReminderChanged(enabled: Boolean) {
+    metaStore?.setPeriodicBackupReminderEnabled(enabled)
     transient.update { it.copy(periodicReminderEnabled = enabled) }
   }
 

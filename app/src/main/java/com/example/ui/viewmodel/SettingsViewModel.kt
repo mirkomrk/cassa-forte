@@ -71,7 +71,6 @@ private data class SettingsAppearanceSnapshot(
 )
 
 private data class SettingsTransientState(
-  val clipboardClearPreviewEnabled: Boolean = false,
   val activeColorPickerSlot: ThemeColorSlot? = null,
   val snackbarMessageRes: Int? = null,
   val snackbarMessageText: String? = null,
@@ -154,9 +153,10 @@ class SettingsViewModel(
     combine(
       appearanceSnapshotFlow,
       authSnapshotFlow,
+      preferencesRepository.clipboardAutoClearEnabled,
       modalState,
       transientState,
-    ) { appearance, authSnap, modal, transient ->
+    ) { appearance, authSnap, clipboardAutoClear, modal, transient ->
       val editedPalette =
         if (appearance.editingDarkPalette) appearance.darkPalette else appearance.lightPalette
       val warnings = ThemeContrastChecker.auditPalette(editedPalette)
@@ -174,7 +174,7 @@ class SettingsViewModel(
         hasRecoveryCode = authSnap.hasRecoveryCode,
         autoLockEnabled = authSnap.autoLockEnabled,
         autoLockTimeoutSeconds = authSnap.autoLockTimeoutSeconds,
-        clipboardClearPreviewEnabled = transient.clipboardClearPreviewEnabled,
+        clipboardClearPreviewEnabled = clipboardAutoClear,
         securityModal = modal,
         snackbarMessageRes = transient.snackbarMessageRes,
         snackbarMessageText = transient.snackbarMessageText,
@@ -200,6 +200,7 @@ class SettingsViewModel(
           hasRecoveryCode = authRepository.hasRecoveryCode.value,
           autoLockEnabled = authRepository.autoLockEnabled.value,
           autoLockTimeoutSeconds = authRepository.autoLockTimeoutSeconds.value,
+          clipboardClearPreviewEnabled = preferencesRepository.clipboardAutoClearEnabled.value,
         ),
     )
 
@@ -272,7 +273,7 @@ class SettingsViewModel(
   }
 
   fun onClipboardClearPreviewChanged(enabled: Boolean) {
-    transientState.update { it.copy(clipboardClearPreviewEnabled = enabled) }
+    preferencesRepository.setClipboardAutoClearEnabled(enabled)
   }
 
   fun lockVaultNow() {

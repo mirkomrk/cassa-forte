@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "CASSA FORTE"
+rootProject.name = "Cassa Forte"
 
 include(":app")

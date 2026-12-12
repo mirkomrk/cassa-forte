@@ -1,8 +1,5 @@
 package com.example.ui.components
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.security.VaultClipboardHelper
 import com.example.ui.security.BiometricPromptHelper
 import com.example.ui.security.findFragmentActivity
 import com.example.ui.theme.ThemeContrastChecker
@@ -76,6 +74,7 @@ fun SecurityActionDialog(
   onBiometricVerified: (Cipher) -> Unit,
   onBiometricError: (String?) -> Unit,
   onDismiss: () -> Unit,
+  clipboardAutoClearEnabled: Boolean = true,
 ) {
   val context = LocalContext.current
   val customColors = VaultThemeColors.current
@@ -173,9 +172,11 @@ fun SecurityActionDialog(
           Spacer(modifier = Modifier.height(16.dp))
           OutlinedButton(
             onClick = {
-              val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-              cm?.setPrimaryClip(
-                ClipData.newPlainText("CASSA FORTE Recovery Key", modalState.generatedRecoveryCode)
+              VaultClipboardHelper.copySensitive(
+                context = context,
+                label = "Cassa Forte Recovery Key",
+                text = modalState.generatedRecoveryCode,
+                autoClearEnabled = clipboardAutoClearEnabled,
               )
               copiedNotice = true
             },

@@ -1,8 +1,5 @@
 package com.example.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -64,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.security.VaultClipboardHelper
 import com.example.ui.components.PatternLockView
 import com.example.ui.components.PinIndicatorRow
 import com.example.ui.components.PinKeypad
@@ -96,6 +94,7 @@ fun VaultSetupScreen(
   onGenerateRecoveryCode: () -> Unit,
   onDismissRecoveryDialog: () -> Unit,
   onCompleteSetup: () -> Unit,
+  clipboardAutoClearEnabled: Boolean = true,
 ) {
   val customColors = VaultThemeColors.current
   val onPrimary =
@@ -532,8 +531,12 @@ fun VaultSetupScreen(
           Spacer(modifier = Modifier.height(16.dp))
           OutlinedButton(
             onClick = {
-              val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-              cm?.setPrimaryClip(ClipData.newPlainText("CASSA FORTE Recovery Key", setupRecoveryCode))
+              VaultClipboardHelper.copySensitive(
+                context = context,
+                label = "Cassa Forte Recovery Key",
+                text = setupRecoveryCode,
+                autoClearEnabled = clipboardAutoClearEnabled,
+              )
               recoveryCopied = true
             },
             shape = RoundedCornerShape(12.dp),
