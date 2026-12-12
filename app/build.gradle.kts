@@ -160,16 +160,20 @@ tasks.register<Copy>("packageCassaForteDebugApk") {
   rename { "CassaForte-debug.apk" }
 }
 
+val releaseArtifactVersionName = android.defaultConfig.versionName ?: "1.0.0-beta"
+val releaseApkFileName = "CassaForte-v$releaseArtifactVersionName.apk"
+val releaseAabFileName = "CassaForte-v$releaseArtifactVersionName.aab"
+
 tasks.register<Copy>("packageCassaForteReleaseApk") {
   dependsOn("assembleRelease")
   from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
   into(layout.buildDirectory.dir("outputs/release-artifacts"))
-  rename { "CassaForte-v${android.defaultConfig.versionName}.apk" }
+  rename("app-release\\.apk", releaseApkFileName)
 }
 
 tasks.register<Copy>("packageCassaForteReleaseAab") {
   dependsOn("bundleRelease")
   from(layout.buildDirectory.file("outputs/bundle/release/app-release.aab"))
   into(layout.buildDirectory.dir("outputs/release-artifacts"))
-  rename { "CassaForte-v${android.defaultConfig.versionName}.aab" }
+  rename("app-release\\.aab", releaseAabFileName)
 }
