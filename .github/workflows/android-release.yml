@@ -10,14 +10,28 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      release_channel:
+        description: "Canale release (stable = 1.0.0, beta = 1.0.0-beta.1)"
+        required: true
+        default: "stable"
+        type: choice
+        options:
+          - stable
+          - beta
+      version_code:
+        description: "Override versionCode (default: 1)"
+        required: false
+        default: "1"
+        type: string
 
 jobs:
   build:
-    name: Build, Test & Package Cassa Forte
+    name: Build, Test & Publish Cassa Forte
     runs-on: ubuntu-latest
 
     permissions:
-      contents: read
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -34,6 +48,36 @@ jobs:
 
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve version metadata from tag or dispatch input
+        id: version
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            if [[ "${{ inputs.release_channel }}" == "beta" ]]; then
+              VER="1.0.0-beta.1"
+            else
+              VER="1.0.0"
+            fi
+          else
+            VER="1.0.0"
+          fi
+
+          CODE="${{ inputs.version_code }}"
+          if [[ -z "$CODE" ]]; then
+            CODE="1"
+          fi
+
+          if [[ "$VER" == *"-beta"* || "$VER" == *"-rc"* || "$VER" == *"-alpha"* ]]; then
+            IS_PRERELEASE="true"
+          else
+            IS_PRERELEASE="false"
+          fi
+
+          echo "name=$VER" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
 
       - name: Ensure Gradle wrapper is executable
         run: chmod +x ./gradlew
@@ -52,10 +96,10 @@ jobs:
           fi
 
       - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest -PversionName="${{ steps.version.outputs.name }}" -PversionCode="${{ steps.version.outputs.code }}" --no-daemon
 
       - name: Build named Debug APK (CassaForte-debug.apk)
-        run: ./gradlew :app:packageCassaForteDebugApk --no-daemon
+        run: ./gradlew :app:packageCassaForteDebugApk -PversionName="${{ steps.version.outputs.name }}" -PversionCode="${{ steps.version.outputs.code }}" --no-daemon
 
       - name: Check if release signing secrets are configured
         id: signing_check
@@ -84,7 +128,13 @@ jobs:
           KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
           STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew :app:packageCassaForteReleaseApk :app:packageCassaForteReleaseAab --no-daemon
+        run: |
+          ./gradlew :app:packageCassaForteReleaseApk :app:packageCassaForteReleaseAab \
+            -PversionName="${{ steps.version.outputs.name }}" \
+            -PversionCode="${{ steps.version.outputs.code }}" \
+            --no-daemon
+          cp app/build/outputs/release-artifacts/CassaForte-release.apk \
+            "app/build/outputs/release-artifacts/CassaForte-${{ steps.version.outputs.name }}-release.apk"
 
       - name: Clean temporary release keystore
         if: always()
@@ -93,7 +143,7 @@ jobs:
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CassaForte-debug-apk
+          name: CassaForte-debug-apk-${{ steps.version.outputs.name }}
           path: app/build/outputs/release-artifacts/CassaForte-debug.apk
           if-no-files-found: error
 
@@ -101,9 +151,21 @@ jobs:
         if: steps.signing_check.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: CassaForte-release-artifacts
+          name: CassaForte-release-artifacts-${{ steps.version.outputs.name }}
           path: |
             app/build/outputs/release-artifacts/CassaForte-release.apk
-            app/build/outputs/release-artifacts/CassaForte-1.0.0.aab
+            app/build/outputs/release-artifacts/CassaForte-${{ steps.version.outputs.name }}-release.apk
+            app/build/outputs/release-artifacts/CassaForte-${{ steps.version.outputs.name }}.aab
             app/build/outputs/mapping/release/
           if-no-files-found: error
+
+      - name: Publish GitHub Release on version tags (v*)
+        if: startsWith(github.ref, 'refs/tags/v') && steps.signing_check.outputs.enabled == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Cassa Forte ${{ steps.version.outputs.name }}"
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          files: |
+            app/build/outputs/release-artifacts/CassaForte-${{ steps.version.outputs.name }}-release.apk
+            app/build/outputs/release-artifacts/CassaForte-${{ steps.version.outputs.name }}.aab

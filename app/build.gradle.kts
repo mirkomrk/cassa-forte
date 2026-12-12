@@ -13,11 +13,14 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
+    val overrideVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull()
+    val overrideVersionName = providers.gradleProperty("versionName").orNull?.takeIf { it.isNotBlank() }
+
     applicationId = "com.aistudio.vault.mrxkqp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = overrideVersionCode ?: 1
+    versionName = overrideVersionName ?: "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

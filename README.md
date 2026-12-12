@@ -99,23 +99,28 @@ export KEYSTORE_PATH="$(pwd)/my-upload-key.jks"
 export STORE_PASSWORD="<la-tua-store-password>"
 export KEY_PASSWORD="<la-tua-key-password>"
 
+# Prima versione stabile (1.0.0)
 ./gradlew :app:packageCassaForteReleaseApk :app:packageCassaForteReleaseAab
+
+# Oppure build v1 beta (1.0.0-beta.1)
+./gradlew :app:packageCassaForteReleaseApk :app:packageCassaForteReleaseAab -PversionName=1.0.0-beta.1 -PversionCode=1
 ```
 
 Output generati:
 - `app/build/outputs/release-artifacts/CassaForte-release.apk`
-- `app/build/outputs/release-artifacts/CassaForte-1.0.0.aab`
-- `app/build/outputs/mapping/release/mapping.txt` (file di mapping R8 da caricare su Play Console)
+- `app/build/outputs/release-artifacts/CassaForte-1.0.0.aab` *(o `CassaForte-1.0.0-beta.1.aab`)*
+- `app/build/outputs/mapping/release/` (file di mapping R8 da caricare su Play Console)
 
 ---
 
-## CI/CD con GitHub Actions (`.github/workflows/android-release.yml`)
+## CI/CD e Pubblicazione su GitHub Releases (`.github/workflows/android-release.yml`)
 
 Il workflow esegue automaticamente a ogni push su `main`, push di tag `v*`, pull request o avvio manuale (`workflow_dispatch`):
 
 1. Test unitari (`./gradlew :app:testDebugUnitTest`)
 2. Packaging di `CassaForte-debug.apk`
-3. Se configurati i **GitHub Repository Secrets**, generazione e upload anche di `CassaForte-release.apk`, `CassaForte-1.0.0.aab` e `mapping.txt`
+3. Se configurati i **GitHub Repository Secrets**, generazione di `CassaForte-<version>-release.apk`, `CassaForte-<version>.aab` e mapping R8
+4. Su push di un tag `v*` (es. `v1.0.0-beta.1` marcato automaticamente **Pre-release** o `v1.0.0` marcato **Stable**), pubblicazione automatica della **GitHub Release** con APK e AAB allegati pronti per il download diretto su smartphone.
 
 ### Configurare i GitHub Secrets per la firma Release
 
@@ -127,6 +132,14 @@ Il workflow esegue automaticamente a ogni push su `main`, push di tag `v*`, pull
    - `SIGNING_KEYSTORE_BASE64`: stringa Base64 del file `.jks`
    - `SIGNING_STORE_PASSWORD`: password del keystore
    - `SIGNING_KEY_PASSWORD`: password della chiave `upload`
+3. Carica codice e tag su GitHub:
+   ```bash
+   git tag -a v1.0.0-beta.1 -m "Cassa Forte v1.0.0-beta.1"
+   git push origin v1.0.0-beta.1
+
+   git tag -a v1.0.0 -m "Cassa Forte v1.0.0"
+   git push origin v1.0.0
+   ```
 
 ---
 

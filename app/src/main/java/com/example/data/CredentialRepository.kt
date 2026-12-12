@@ -140,12 +140,7 @@ class RoomCredentialRepository(
   private val iconStorageManager: IconStorageManager? = null,
   private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : CredentialRepository {
-  private val repoScope = CoroutineScope(SupervisorJob() + cryptoDispatcher)
   private val writeMutex = Mutex()
-
-  init {
-    observeUnlockForInitialSeed()
-  }
 
   override val credentials: Flow<List<Credential>> =
     combine(dao.observeAllRaw(), sessionManager.gateState) { entities, gateState ->
@@ -313,33 +308,6 @@ class RoomCredentialRepository(
     }
   }
 
-  private fun observeUnlockForInitialSeed() {
-    repoScope.launch {
-      sessionManager.gateState.collect { state ->
-        if (state == VaultGateState.UNLOCKED) {
-          seedInitialDemoDataIfNeeded()
-        }
-      }
-    }
-  }
-
-  private suspend fun seedInitialDemoDataIfNeeded() {
-    writeMutex.withLock {
-      if (metaStore.isDemoSeeded()) return
-      if (dao.count() > 0) {
-        metaStore.setDemoSeeded(true)
-        return
-      }
-      val masterKey = sessionManager.getMasterKeyCopy() ?: return
-      try {
-        val encryptedDemo = initialDemoCredentials().map { encryptCredential(it, masterKey) }
-        dao.upsertAll(encryptedDemo)
-        metaStore.setDemoSeeded(true)
-      } finally {
-        VaultCryptoEngine.wipe(masterKey)
-      }
-    }
-  }
 
   private suspend fun decryptAndMigrateEntities(entities: List<CredentialEntity>): List<Credential> {
     val masterKey = sessionManager.getMasterKeyCopy() ?: return emptyList()
