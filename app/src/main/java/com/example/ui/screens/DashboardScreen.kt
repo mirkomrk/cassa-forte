@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -29,9 +30,10 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.outlined.Wallet
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -80,35 +85,6 @@ fun DashboardScreen(
       VaultDashboardTopBar(
         onOpenBackup = onBackupClick,
         onOpenSettings = onSettingsClick,
-        onOpenWallet = onWalletClick,
-      )
-    },
-    floatingActionButton = {
-      ExtendedFloatingActionButton(
-        onClick = onAddCredentialClick,
-        modifier =
-          Modifier
-            .navigationBarsPadding()
-            .padding(bottom = 8.dp)
-            .height(54.dp)
-            .testTag("dashboard_add_fab"),
-        shape = RoundedCornerShape(14.dp),
-        containerColor = customColors.primaryButton,
-        contentColor = fabContentColor,
-        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 1.dp),
-        icon = {
-          Icon(
-            imageVector = Icons.Outlined.Add,
-            contentDescription = stringResource(R.string.cd_add_credential),
-            modifier = Modifier.size(22.dp),
-          )
-        },
-        text = {
-          Text(
-            text = stringResource(R.string.dashboard_add_button),
-            style = MaterialTheme.typography.labelLarge,
-          )
-        },
       )
     },
   ) { innerPadding ->
@@ -240,6 +216,70 @@ fun DashboardScreen(
               modifier = Modifier.animateItem(),
             )
           }
+        }
+      }
+
+      Row(
+        modifier =
+          Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .widthIn(max = 600.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        if (onWalletClick != null) {
+          val walletCd = stringResource(R.string.cd_wallet)
+          Surface(
+            onClick = onWalletClick,
+            modifier =
+              Modifier
+                .heightIn(min = 56.dp)
+                .semantics { contentDescription = walletCd }
+                .testTag("dashboard_wallet_button"),
+            shape = CircleShape,
+            color = customColors.surface,
+            contentColor = customColors.primaryText,
+            border = BorderStroke(1.dp, customColors.border),
+            shadowElevation = 2.dp,
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.Wallet,
+                contentDescription = null,
+                tint = customColors.icon,
+                modifier = Modifier.size(20.dp),
+              )
+              Text(
+                text = stringResource(R.string.wallet_nav_label),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                color = customColors.primaryText,
+              )
+            }
+          }
+        } else {
+          Spacer(modifier = Modifier.size(1.dp))
+        }
+
+        FloatingActionButton(
+          onClick = onAddCredentialClick,
+          modifier = Modifier.size(56.dp).testTag("dashboard_add_fab"),
+          shape = CircleShape,
+          containerColor = customColors.primaryButton,
+          contentColor = fabContentColor,
+          elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.Add,
+            contentDescription = stringResource(R.string.cd_add_credential),
+            modifier = Modifier.size(26.dp),
+          )
         }
       }
     }
