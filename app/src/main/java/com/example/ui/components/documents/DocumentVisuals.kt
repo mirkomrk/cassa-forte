@@ -100,7 +100,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
@@ -108,6 +107,7 @@ import com.example.model.DocumentExpiryEvaluator
 import com.example.model.DocumentExpiryStatus
 import com.example.model.DocumentType
 import com.example.ui.components.LocalExternalPickerActive
+import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.theme.ThemeContrastChecker
 import com.example.ui.theme.VaultThemeColors
 import java.io.ByteArrayOutputStream
@@ -273,7 +273,7 @@ fun DocumentDatePickerDialog(
         }
       }
     },
-    properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+    properties = DialogProperties(securePolicy = VaultScreenSecurity.dialogSecurePolicy),
   ) {
     DatePicker(state = pickerState)
   }
@@ -333,7 +333,7 @@ fun DocumentCameraCaptureDialog(
     properties =
       DialogProperties(
         usePlatformDefaultWidth = false,
-        securePolicy = SecureFlagPolicy.SecureOn,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
     Surface(
@@ -653,7 +653,7 @@ fun DocumentFullscreenImageDialog(
     properties =
       DialogProperties(
         usePlatformDefaultWidth = false,
-        securePolicy = SecureFlagPolicy.SecureOn,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
     Box(
@@ -770,7 +770,7 @@ fun DocumentFullscreenPdfDialog(
     properties =
       DialogProperties(
         usePlatformDefaultWidth = false,
-        securePolicy = SecureFlagPolicy.SecureOn,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
     Box(

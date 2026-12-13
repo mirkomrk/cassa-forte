@@ -47,7 +47,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.data.security.RestoreMergeMode
 import com.example.ui.theme.ThemeContrastChecker
@@ -71,7 +70,7 @@ fun VaultRestorePreviewDialog(
     properties =
       DialogProperties(
         usePlatformDefaultWidth = false,
-        securePolicy = SecureFlagPolicy.SecureOn,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
     Surface(
@@ -449,7 +448,7 @@ fun CsvImportPreviewDialog(
     properties =
       DialogProperties(
         usePlatformDefaultWidth = false,
-        securePolicy = SecureFlagPolicy.SecureOn,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
     Surface(

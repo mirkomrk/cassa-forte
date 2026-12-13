@@ -26,6 +26,7 @@ import com.example.data.VaultAppContainer
 import com.example.data.security.VaultClipboardHelper
 import com.example.data.security.VaultGateState
 import com.example.ui.components.LocalExternalPickerActive
+import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.navigation.VaultNavGraph
 import com.example.ui.screens.VaultLockScreen
 import com.example.ui.screens.VaultSetupScreen
@@ -39,12 +40,14 @@ class MainActivity : FragmentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    window.setFlags(
-      WindowManager.LayoutParams.FLAG_SECURE,
-      WindowManager.LayoutParams.FLAG_SECURE,
-    )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      setRecentsScreenshotEnabled(false)
+    if (!VaultScreenSecurity.isCaptureAllowed) {
+      window.setFlags(
+        WindowManager.LayoutParams.FLAG_SECURE,
+        WindowManager.LayoutParams.FLAG_SECURE,
+      )
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        setRecentsScreenshotEnabled(false)
+      }
     }
     enableEdgeToEdge()
     setContent {

@@ -66,13 +66,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.data.wallet.DecodedWalletCode
 import com.example.data.wallet.WalletBarcodeFormatMapper
 import com.example.model.WalletCodeFormat
+import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.theme.ThemeContrastChecker
 import com.example.ui.theme.VaultThemeColors
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -130,7 +130,7 @@ fun WalletCameraScannerDialog(
     properties =
       DialogProperties(
         usePlatformDefaultWidth = false,
-        securePolicy = SecureFlagPolicy.SecureOn,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
     Surface(

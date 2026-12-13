@@ -65,10 +65,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.data.security.VaultClipboardHelper
 import com.example.ui.components.VaultPrimaryButton
+import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.components.VaultSubScreenTopBar
 import com.example.ui.components.documents.DocumentCameraCaptureDialog
 import com.example.ui.components.documents.DocumentExpiryBadge
@@ -472,7 +472,7 @@ fun DocumentDetailScreen(
             Text(stringResource(R.string.add_cancel_button))
           }
         },
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        properties = DialogProperties(securePolicy = VaultScreenSecurity.dialogSecurePolicy),
       )
     }
   }

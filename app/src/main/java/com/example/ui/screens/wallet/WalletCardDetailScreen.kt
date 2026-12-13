@@ -63,13 +63,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.data.security.VaultClipboardHelper
 import com.example.model.WalletCard
 import com.example.model.WalletCodeFormat
 import com.example.model.WalletDisplayCodePreference
 import com.example.ui.components.VaultPrimaryButton
+import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.components.VaultSubScreenTopBar
 import com.example.ui.components.wallet.WalletCodeGraphicPlate
 import com.example.ui.components.wallet.WalletStoreLogoBadge
@@ -447,7 +447,7 @@ fun WalletCardDetailScreen(
           if (uiState.showDeleteDialog) {
             AlertDialog(
               onDismissRequest = onDismissDeleteDialog,
-              properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+              properties = DialogProperties(securePolicy = VaultScreenSecurity.dialogSecurePolicy),
               title = { Text(stringResource(R.string.wallet_delete_dialog_title)) },
               text = { Text(stringResource(R.string.wallet_delete_dialog_body, card.storeName)) },
               confirmButton = {
@@ -573,7 +573,7 @@ private fun WalletFullscreenCodeDialog(
       DialogProperties(
         usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false,
-        securePolicy = SecureFlagPolicy.SecureOn,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
     Surface(

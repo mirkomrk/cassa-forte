@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.data.security.VaultClipboardHelper
 import com.example.ui.security.BiometricPromptHelper
@@ -104,7 +103,7 @@ fun SecurityActionDialog(
     properties =
       DialogProperties(
         usePlatformDefaultWidth = false,
-        securePolicy = SecureFlagPolicy.SecureOn,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
     Surface(

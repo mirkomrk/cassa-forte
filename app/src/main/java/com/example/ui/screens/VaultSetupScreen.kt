@@ -60,12 +60,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.data.security.VaultClipboardHelper
 import com.example.ui.components.PatternLockView
 import com.example.ui.components.PinIndicatorRow
 import com.example.ui.components.PinKeypad
+import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.security.BiometricPromptHelper
 import com.example.ui.security.findFragmentActivity
 import com.example.ui.theme.ThemeContrastChecker
@@ -412,7 +412,7 @@ fun VaultSetupScreen(
   if (uiState.showPatternDialog) {
     Dialog(
       onDismissRequest = onDismissPatternDialog,
-      properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+      properties = DialogProperties(securePolicy = VaultScreenSecurity.dialogSecurePolicy),
     ) {
       Surface(
         shape = RoundedCornerShape(18.dp),
@@ -472,7 +472,7 @@ fun VaultSetupScreen(
       properties =
         DialogProperties(
           usePlatformDefaultWidth = false,
-          securePolicy = SecureFlagPolicy.SecureOn,
+          securePolicy = VaultScreenSecurity.dialogSecurePolicy,
         ),
     ) {
       Surface(

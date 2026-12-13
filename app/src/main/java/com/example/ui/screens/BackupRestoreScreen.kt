@@ -68,7 +68,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.data.security.RestoreMergeMode
 import com.example.ui.components.CsvExportDialog
@@ -76,6 +75,7 @@ import com.example.ui.components.CsvImportPreviewDialog
 import com.example.ui.components.LocalExternalPickerActive
 import com.example.ui.components.VaultPrimaryButton
 import com.example.ui.components.VaultRestorePreviewDialog
+import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.components.VaultSubScreenTopBar
 import com.example.ui.components.VaultTonalButton
 import com.example.ui.theme.ThemeContrastChecker
@@ -564,7 +564,7 @@ private fun BackupPassphraseDialog(
     properties =
       DialogProperties(
         usePlatformDefaultWidth = false,
-        securePolicy = SecureFlagPolicy.SecureOn,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
     Surface(
