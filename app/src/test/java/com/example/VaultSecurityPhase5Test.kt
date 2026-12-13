@@ -441,12 +441,4 @@ class VaultSecurityPhase5Test {
       assertNull(settingsVm.uiState.value.securityModal)
       collectJob.cancel()
     }
-
-  @Test
-  fun `shouldEnableFlagSecure enforces FLAG_SECURE on standard release and unlocks screenshots on debug or screenshot-test`() {
-    assertTrue(shouldEnableFlagSecure(isDebugBuild = false, allowScreenshots = false))
-    assertFalse(shouldEnableFlagSecure(isDebugBuild = true, allowScreenshots = false))
-    assertFalse(shouldEnableFlagSecure(isDebugBuild = false, allowScreenshots = true))
-    assertFalse(shouldEnableFlagSecure(isDebugBuild = true, allowScreenshots = true))
-  }
 }

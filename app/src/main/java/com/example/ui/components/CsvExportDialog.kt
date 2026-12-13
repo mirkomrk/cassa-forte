@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.ui.theme.ThemeContrastChecker
 import com.example.ui.theme.VaultThemeColors
@@ -81,7 +82,11 @@ fun CsvExportDialog(
 
   Dialog(
     onDismissRequest = onDismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false),
+    properties =
+      DialogProperties(
+        usePlatformDefaultWidth = false,
+        securePolicy = SecureFlagPolicy.SecureOn,
+      ),
   ) {
     Surface(
       shape = RoundedCornerShape(18.dp),

@@ -1,5 +1,6 @@
 package com.example
 
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -33,21 +34,17 @@ import com.example.ui.viewmodel.AuthViewModel
 import com.example.ui.viewmodel.VaultViewModelFactory
 import kotlinx.coroutines.delay
 
-internal fun shouldEnableFlagSecure(
-  isDebugBuild: Boolean = BuildConfig.DEBUG,
-  allowScreenshots: Boolean = BuildConfig.ALLOW_SCREENSHOTS,
-): Boolean = !isDebugBuild && !allowScreenshots
-
 class MainActivity : FragmentActivity() {
   private val appContainer by lazy { VaultAppContainer.getInstance(applicationContext) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    if (shouldEnableFlagSecure()) {
-      window.setFlags(
-        WindowManager.LayoutParams.FLAG_SECURE,
-        WindowManager.LayoutParams.FLAG_SECURE,
-      )
+    window.setFlags(
+      WindowManager.LayoutParams.FLAG_SECURE,
+      WindowManager.LayoutParams.FLAG_SECURE,
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      setRecentsScreenshotEnabled(false)
     }
     enableEdgeToEdge()
     setContent {
@@ -70,6 +67,7 @@ class MainActivity : FragmentActivity() {
           authRepository = appContainer.authRepository,
           sessionManager = appContainer.sessionManager,
           backupManager = appContainer.backupManager,
+          walletRepository = appContainer.walletRepository,
         )
       val authViewModel: AuthViewModel = viewModel(factory = authFactory)
       val setupState by authViewModel.setupState.collectAsStateWithLifecycle()

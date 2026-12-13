@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.data.security.VaultClipboardHelper
 import com.example.ui.components.PatternLockView
@@ -409,7 +410,10 @@ fun VaultSetupScreen(
   }
 
   if (uiState.showPatternDialog) {
-    Dialog(onDismissRequest = onDismissPatternDialog) {
+    Dialog(
+      onDismissRequest = onDismissPatternDialog,
+      properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+    ) {
       Surface(
         shape = RoundedCornerShape(18.dp),
         color = customColors.surface,
@@ -465,7 +469,11 @@ fun VaultSetupScreen(
   if (uiState.showRecoveryDialog && !setupRecoveryCode.isNullOrBlank()) {
     Dialog(
       onDismissRequest = onDismissRecoveryDialog,
-      properties = DialogProperties(usePlatformDefaultWidth = false),
+      properties =
+        DialogProperties(
+          usePlatformDefaultWidth = false,
+          securePolicy = SecureFlagPolicy.SecureOn,
+        ),
     ) {
       Surface(
         shape = RoundedCornerShape(18.dp),

@@ -9,11 +9,13 @@ import com.example.data.security.AuthUnlockResult
 import com.example.data.security.BackupDecryptResult
 import com.example.data.security.RestoreMergeMode
 import com.example.data.security.RestoredBackupEntry
+import com.example.data.security.RestoredWalletCardEntry
 import com.example.data.security.VaultAuthRepository
 import com.example.data.security.VaultBackupManager
 import com.example.data.security.VaultCryptoEngine
 import com.example.data.security.VaultSessionManager
 import com.example.data.security.WrappedKeyBlob
+import com.example.data.wallet.WalletRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,6 +99,7 @@ class AuthViewModel(
   private val sessionManager: VaultSessionManager,
   private val credentialRepository: CredentialRepository? = null,
   private val backupManager: VaultBackupManager? = null,
+  private val walletRepository: WalletRepository? = null,
 ) : ViewModel() {
 
   private val _setupState =
@@ -116,6 +119,7 @@ class AuthViewModel(
   private var pendingRecoveryCode: String? = null
   private var pendingRecoveryBackupUri: Uri? = null
   private var pendingRestoredEntries: List<RestoredBackupEntry>? = null
+  private var pendingRestoredWalletEntries: List<RestoredWalletCardEntry>? = null
   private var lockoutTickerJob: Job? = null
 
   init {
@@ -503,6 +507,7 @@ class AuthViewModel(
   fun openRecoveryModal() {
     pendingRecoveryBackupUri = null
     pendingRestoredEntries = null
+    pendingRestoredWalletEntries = null
     _lockState.update {
       it.copy(recoveryModal = KeyRecoveryModalState(stage = KeyRecoveryStage.MENU))
     }
@@ -511,6 +516,7 @@ class AuthViewModel(
   fun dismissRecoveryModal() {
     pendingRecoveryBackupUri = null
     pendingRestoredEntries = null
+    pendingRestoredWalletEntries = null
     _lockState.update { it.copy(recoveryModal = null) }
   }
 
@@ -693,6 +699,7 @@ class AuthViewModel(
       when (val res = manager.decryptBackupFromUri(uri, passChars)) {
         is BackupDecryptResult.Success -> {
           pendingRestoredEntries = res.entries
+          pendingRestoredWalletEntries = res.walletEntries
           _lockState.update {
             it.copy(
               recoveryModal =
@@ -731,6 +738,7 @@ class AuthViewModel(
   fun submitRecoveryBackupNewPin() {
     val modal = _lockState.value.recoveryModal ?: return
     val restored = pendingRestoredEntries ?: return
+    val restoredWallet = pendingRestoredWalletEntries.orEmpty()
     if (modal.isBusy) return
     if (modal.newPinInput.length < MIN_PIN_LENGTH || modal.newPinInput != modal.confirmPinInput) {
       _lockState.update {
@@ -744,17 +752,22 @@ class AuthViewModel(
     }
     viewModelScope.launch {
       credentialRepository?.wipeAllData()
+      walletRepository?.wipeAllCards()
       authRepository.resetAllAuthAndKeys()
       val newMasterKey = authRepository.setupInitialAuth(pin = pinChars)
       sessionManager.unlockWithKey(newMasterKey)
       val manager = backupManager
       if (manager != null) {
-        manager.applyBackupRestore(restored, RestoreMergeMode.REPLACE_ALL)
+        manager.applyBackupRestore(restored, RestoreMergeMode.REPLACE_ALL, restoredWallet)
       } else {
         credentialRepository?.replaceAllCredentials(restored.map { it.credential })
+        if (restoredWallet.isNotEmpty()) {
+          walletRepository?.replaceAllCards(restoredWallet.map { it.card })
+        }
       }
       pendingRecoveryBackupUri = null
       pendingRestoredEntries = null
+      pendingRestoredWalletEntries = null
       _lockState.update { it.copy(recoveryModal = null) }
       syncLockState()
     }
@@ -766,9 +779,11 @@ class AuthViewModel(
     _lockState.update { it.copy(recoveryModal = modal.copy(isBusy = true)) }
     viewModelScope.launch {
       credentialRepository?.wipeAllData()
+      walletRepository?.wipeAllCards()
       authRepository.resetAllAuthAndKeys()
       pendingRecoveryBackupUri = null
       pendingRestoredEntries = null
+      pendingRestoredWalletEntries = null
       _lockState.update { it.copy(recoveryModal = null) }
       sessionManager.lock()
       syncLockState()

@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.data.security.RestoreMergeMode
 import com.example.ui.components.CsvExportDialog
@@ -228,6 +229,13 @@ fun BackupRestoreScreen(
                 style = MaterialTheme.typography.labelMedium,
                 color = customColors.secondary,
               )
+              if (uiState.savedWalletCardsCount > 0) {
+                Text(
+                  text = stringResource(R.string.wallet_cards_count, uiState.savedWalletCardsCount),
+                  style = MaterialTheme.typography.labelMedium,
+                  color = customColors.secondary,
+                )
+              }
             }
           }
         }
@@ -546,7 +554,11 @@ private fun BackupPassphraseDialog(
 
   Dialog(
     onDismissRequest = onDismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false),
+    properties =
+      DialogProperties(
+        usePlatformDefaultWidth = false,
+        securePolicy = SecureFlagPolicy.SecureOn,
+      ),
   ) {
     Surface(
       shape = RoundedCornerShape(18.dp),

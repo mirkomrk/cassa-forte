@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.data.security.RestoreMergeMode
 import com.example.ui.theme.ThemeContrastChecker
@@ -66,7 +67,11 @@ fun VaultRestorePreviewDialog(
 
   Dialog(
     onDismissRequest = onDismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false),
+    properties =
+      DialogProperties(
+        usePlatformDefaultWidth = false,
+        securePolicy = SecureFlagPolicy.SecureOn,
+      ),
   ) {
     Surface(
       shape = RoundedCornerShape(18.dp),
@@ -145,6 +150,19 @@ fun VaultRestorePreviewDialog(
               style = MaterialTheme.typography.titleSmall,
               color = customColors.primaryText,
             )
+            if (state.walletItems.isNotEmpty()) {
+              Text(
+                text =
+                  stringResource(
+                    R.string.restore_meta_wallet_counts,
+                    state.walletItems.size,
+                    state.walletNewCount,
+                    state.walletDuplicateCount,
+                  ),
+                style = MaterialTheme.typography.titleSmall,
+                color = customColors.primaryText,
+              )
+            }
             if (state.categoriesSummary.isNotEmpty()) {
               Text(
                 text =
@@ -234,6 +252,63 @@ fun VaultRestorePreviewDialog(
               }
               HorizontalDivider(color = customColors.border)
             }
+            items(state.walletItems) { walletItem ->
+              Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = walletItem.card.storeName,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = customColors.primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text =
+                      listOfNotNull(
+                        walletItem.card.cardName.takeIf { it.isNotBlank() },
+                        "Wallet • ${walletItem.card.category.italianName}",
+                      ).joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = customColors.secondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+                if (walletItem.hasCustomLogo) {
+                  Icon(
+                    imageVector = Icons.Outlined.Image,
+                    contentDescription = stringResource(R.string.restore_badge_has_icon),
+                    tint = customColors.icon,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Spacer(modifier = Modifier.width(6.dp))
+                }
+                Surface(
+                  shape = RoundedCornerShape(6.dp),
+                  color =
+                    if (walletItem.isDuplicate) customColors.surface
+                    else customColors.selectedButton,
+                  border = BorderStroke(1.dp, customColors.border),
+                ) {
+                  Text(
+                    text =
+                      stringResource(
+                        if (walletItem.isDuplicate) R.string.restore_badge_duplicate
+                        else R.string.restore_badge_new,
+                      ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                      if (walletItem.isDuplicate) customColors.secondaryText
+                      else customColors.selectedButtonText,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                  )
+                }
+              }
+              HorizontalDivider(color = customColors.border)
+            }
           }
         }
 
@@ -299,7 +374,11 @@ fun CsvImportPreviewDialog(
 
   Dialog(
     onDismissRequest = onDismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false),
+    properties =
+      DialogProperties(
+        usePlatformDefaultWidth = false,
+        securePolicy = SecureFlagPolicy.SecureOn,
+      ),
   ) {
     Surface(
       shape = RoundedCornerShape(18.dp),

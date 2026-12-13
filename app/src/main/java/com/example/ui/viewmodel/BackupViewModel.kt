@@ -9,6 +9,7 @@ import com.example.data.VaultMetaStore
 import com.example.data.security.BackupDecryptResult
 import com.example.data.security.BackupOperationResult
 import com.example.data.security.BackupPreviewItem
+import com.example.data.security.BackupWalletPreviewItem
 import com.example.data.security.CsvExportResult
 import com.example.data.security.CsvImportApplyResult
 import com.example.data.security.CsvImportParseUriResult
@@ -16,12 +17,15 @@ import com.example.data.security.CsvImportPreviewItem
 import com.example.data.security.CsvImportPreviewReport
 import com.example.data.security.RestoreMergeMode
 import com.example.data.security.RestoredBackupEntry
+import com.example.data.security.RestoredWalletCardEntry
 import com.example.data.security.VaultBackupManager
 import com.example.data.security.VaultCsvExportManager
+import com.example.data.wallet.WalletRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -69,6 +73,9 @@ data class RestorePreviewUiState(
   val mergeMode: RestoreMergeMode = RestoreMergeMode.ADD_SKIP_DUPLICATES,
   val errorRes: Int? = null,
   val isBusy: Boolean = false,
+  val walletItems: List<BackupWalletPreviewItem> = emptyList(),
+  val walletDuplicateCount: Int = 0,
+  val walletNewCount: Int = 0,
 )
 
 data class CsvImportModalState(
@@ -108,6 +115,7 @@ private data class BackupTransientState(
 
 data class BackupUiState(
   val savedCredentialsCount: Int = 0,
+  val savedWalletCardsCount: Int = 0,
   val lastBackupFormatted: String? = null,
   val periodicReminderEnabled: Boolean = false,
   val dialogMode: BackupDialogMode = BackupDialogMode.NONE,
@@ -128,6 +136,7 @@ class BackupViewModel(
   private val backupManager: VaultBackupManager,
   private val csvExportManager: VaultCsvExportManager? = null,
   private val metaStore: VaultMetaStore? = null,
+  private val walletRepository: WalletRepository? = null,
 ) : ViewModel() {
 
   private val transient =
@@ -140,14 +149,16 @@ class BackupViewModel(
   private var pendingUri: Uri? = null
   private var pendingConfirmedCsvLaunch: Boolean = false
   private var pendingRestoreEntries: List<RestoredBackupEntry> = emptyList()
+  private var pendingRestoreWalletEntries: List<RestoredWalletCardEntry> = emptyList()
 
   val uiState: StateFlow<BackupUiState> =
     combine(
       repository.credentials,
+      walletRepository?.cards ?: flowOf(emptyList()),
       backupManager.lastBackupTimestamp,
       transient,
       csvTransient,
-    ) { creds, lastTs, t, csv ->
+    ) { creds, walletCards, lastTs, t, csv ->
       val sortedCreds = creds.sortedBy { it.serviceName.lowercase() }
       val formattedTs =
         if (lastTs > 0L) {
@@ -183,6 +194,7 @@ class BackupViewModel(
         }
       BackupUiState(
         savedCredentialsCount = sortedCreds.size,
+        savedWalletCardsCount = walletCards.size,
         lastBackupFormatted = formattedTs,
         periodicReminderEnabled = t.periodicReminderEnabled,
         dialogMode = t.dialogMode,
@@ -209,7 +221,7 @@ class BackupViewModel(
   }
 
   fun onExportUriSelected(uri: Uri) {
-    if (uiState.value.savedCredentialsCount == 0) {
+    if (uiState.value.savedCredentialsCount == 0 && uiState.value.savedWalletCardsCount == 0) {
       transient.update {
         it.copy(snackbarMessageRes = R.string.backup_error_empty, snackbarCountArg = null)
       }
@@ -230,6 +242,7 @@ class BackupViewModel(
   fun onRestoreUriSelected(uri: Uri) {
     pendingUri = uri
     pendingRestoreEntries = emptyList()
+    pendingRestoreWalletEntries = emptyList()
     transient.update {
       it.copy(
         dialogMode = BackupDialogMode.RESTORE_PASSPHRASE,
@@ -257,6 +270,7 @@ class BackupViewModel(
   fun dismissDialog() {
     pendingUri = null
     pendingRestoreEntries = emptyList()
+    pendingRestoreWalletEntries = emptyList()
     transient.update {
       it.copy(
         dialogMode = BackupDialogMode.NONE,
@@ -363,6 +377,7 @@ class BackupViewModel(
   suspend fun showRestorePreviewFromDecrypted(decrypted: BackupDecryptResult.Success) {
     val report = backupManager.buildPreviewReport(decrypted)
     pendingRestoreEntries = report.entries
+    pendingRestoreWalletEntries = report.walletEntries
     val dateLabel =
       SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.ITALIAN).format(Date(report.exportedAtMillis))
     transient.update {
@@ -380,6 +395,9 @@ class BackupViewModel(
             duplicateCount = report.duplicateCount,
             newCount = report.newCount,
             mergeMode = RestoreMergeMode.ADD_SKIP_DUPLICATES,
+            walletItems = report.walletItems,
+            walletDuplicateCount = report.walletDuplicateCount,
+            walletNewCount = report.walletNewCount,
           ),
       )
     }
@@ -397,14 +415,16 @@ class BackupViewModel(
     val preview = transient.value.restorePreview ?: return
     if (preview.isBusy) return
     val entries = pendingRestoreEntries
+    val walletEntries = pendingRestoreWalletEntries
     transient.update {
       it.copy(restorePreview = preview.copy(isBusy = true, errorRes = null))
     }
     viewModelScope.launch {
-      when (val res = backupManager.applyBackupRestore(entries, preview.mergeMode)) {
+      when (val res = backupManager.applyBackupRestore(entries, preview.mergeMode, walletEntries)) {
         is BackupOperationResult.Success -> {
           pendingUri = null
           pendingRestoreEntries = emptyList()
+          pendingRestoreWalletEntries = emptyList()
           transient.update {
             it.copy(
               dialogMode = BackupDialogMode.NONE,

@@ -16,20 +16,27 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
 import com.example.data.VaultAppContainer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.example.ui.screens.AddCredentialScreen
 import com.example.ui.screens.BackupRestoreScreen
 import com.example.ui.screens.CredentialDetailScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.UpdatesScreen
+import com.example.ui.screens.wallet.AddEditWalletCardScreen
+import com.example.ui.screens.wallet.WalletCardDetailScreen
+import com.example.ui.screens.wallet.WalletListScreen
 import com.example.ui.viewmodel.AddCredentialViewModel
+import com.example.ui.viewmodel.AddEditWalletCardViewModel
 import com.example.ui.viewmodel.BackupViewModel
 import com.example.ui.viewmodel.CredentialDetailViewModel
 import com.example.ui.viewmodel.DashboardViewModel
 import com.example.ui.viewmodel.SettingsViewModel
 import com.example.ui.viewmodel.UpdatesViewModel
 import com.example.ui.viewmodel.VaultViewModelFactory
-import androidx.compose.ui.res.stringResource
+import com.example.ui.viewmodel.WalletCardDetailViewModel
+import com.example.ui.viewmodel.WalletListViewModel
 
 object VaultRoutes {
   const val DASHBOARD = "dashboard"
@@ -40,15 +47,25 @@ object VaultRoutes {
   const val SETTINGS = "settings"
   const val BACKUP_RESTORE = "backup_restore"
   const val UPDATES = "updates"
+  const val WALLET = "wallet"
+  const val WALLET_ADD = "wallet_add"
+  const val WALLET_CARD_ID_ARG = "walletCardId"
+  const val WALLET_DETAIL = "wallet_detail/{$WALLET_CARD_ID_ARG}"
+  const val WALLET_EDIT = "wallet_edit/{$WALLET_CARD_ID_ARG}"
 
   fun credentialDetail(id: String): String = "credential_detail/${Uri.encode(id)}"
 
   fun editCredential(id: String): String = "edit_credential/${Uri.encode(id)}"
+
+  fun walletDetail(id: String): String = "wallet_detail/${Uri.encode(id)}"
+
+  fun walletEdit(id: String): String = "wallet_edit/${Uri.encode(id)}"
 }
 
 @Composable
 fun VaultNavGraph(appContainer: VaultAppContainer) {
   val navController = rememberNavController()
+  val appContext = LocalContext.current.applicationContext
   val clipboardAutoClearEnabled by
     appContainer.appPreferencesRepository.clipboardAutoClearEnabled.collectAsStateWithLifecycle()
   val factory =
@@ -63,6 +80,8 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
       backupManager = appContainer.backupManager,
       csvExportManager = appContainer.csvExportManager,
       metaStore = appContainer.metaStore,
+      walletRepository = appContainer.walletRepository,
+      appContext = appContext,
     )
 
   NavHost(
@@ -110,6 +129,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onAddCredentialClick = { navController.navigate(VaultRoutes.ADD_CREDENTIAL) },
         onBackupClick = { navController.navigate(VaultRoutes.BACKUP_RESTORE) },
         onSettingsClick = { navController.navigate(VaultRoutes.SETTINGS) },
+        onWalletClick = { navController.navigate(VaultRoutes.WALLET) },
       )
     }
 
@@ -344,6 +364,123 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onDismissCsvImportModal = viewModel::dismissCsvImportModal,
         onConsumeSnackbar = viewModel::consumeSnackbar,
         onBack = { navController.popBackStack() },
+      )
+    }
+
+    composable(route = VaultRoutes.WALLET) {
+      val viewModel: WalletListViewModel = viewModel(factory = factory)
+      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+      WalletListScreen(
+        uiState = uiState,
+        onSearchQueryChange = viewModel::onSearchQueryChange,
+        onFilterSelected = viewModel::onFilterSelected,
+        onSortOrderSelected = viewModel::onSortOrderSelected,
+        onCardClick = { cardId ->
+          navController.navigate(VaultRoutes.walletDetail(cardId))
+        },
+        onToggleFavorite = viewModel::onToggleFavorite,
+        onAddCardClick = { navController.navigate(VaultRoutes.WALLET_ADD) },
+        onBack = { navController.popBackStack() },
+      )
+    }
+
+    composable(route = VaultRoutes.WALLET_ADD) {
+      val viewModel: AddEditWalletCardViewModel = viewModel(factory = factory)
+      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+      AddEditWalletCardScreen(
+        uiState = uiState,
+        onStoreNameChange = viewModel::onStoreNameChange,
+        onCardNameChange = viewModel::onCardNameChange,
+        onCategorySelected = viewModel::onCategorySelected,
+        onCardNumberChange = viewModel::onCardNumberChange,
+        onBarcodeValueChange = viewModel::onBarcodeValueChange,
+        onBarcodeFormatSelected = viewModel::onBarcodeFormatSelected,
+        onQrCodeValueChange = viewModel::onQrCodeValueChange,
+        onNotesChange = viewModel::onNotesChange,
+        onFavoriteToggle = viewModel::onFavoriteToggle,
+        onCodeScannedFromCamera = viewModel::onCodeScannedFromCamera,
+        onLogoImagePicked = viewModel::onLogoImagePicked,
+        onRemoveLogo = viewModel::onRemoveLogo,
+        onImportCodeFromImage = viewModel::onImportCodeFromImage,
+        onConsumeFeedbackMessage = viewModel::consumeFeedbackMessage,
+        onSaveClick = {
+          viewModel.saveCard { navController.popBackStack() }
+        },
+        onBack = { navController.popBackStack() },
+      )
+    }
+
+    composable(
+      route = VaultRoutes.WALLET_EDIT,
+      arguments = listOf(navArgument(VaultRoutes.WALLET_CARD_ID_ARG) { type = NavType.StringType }),
+    ) { backStackEntry ->
+      val cardId = backStackEntry.arguments?.getString(VaultRoutes.WALLET_CARD_ID_ARG).orEmpty()
+      val editFactory =
+        VaultViewModelFactory(
+          credentialRepository = appContainer.credentialRepository,
+          appPreferencesRepository = appContainer.appPreferencesRepository,
+          iconStorageManager = appContainer.iconStorageManager,
+          walletRepository = appContainer.walletRepository,
+          walletCardId = cardId,
+          appContext = appContext,
+        )
+      val viewModel: AddEditWalletCardViewModel = viewModel(factory = editFactory)
+      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+      AddEditWalletCardScreen(
+        uiState = uiState,
+        onStoreNameChange = viewModel::onStoreNameChange,
+        onCardNameChange = viewModel::onCardNameChange,
+        onCategorySelected = viewModel::onCategorySelected,
+        onCardNumberChange = viewModel::onCardNumberChange,
+        onBarcodeValueChange = viewModel::onBarcodeValueChange,
+        onBarcodeFormatSelected = viewModel::onBarcodeFormatSelected,
+        onQrCodeValueChange = viewModel::onQrCodeValueChange,
+        onNotesChange = viewModel::onNotesChange,
+        onFavoriteToggle = viewModel::onFavoriteToggle,
+        onCodeScannedFromCamera = viewModel::onCodeScannedFromCamera,
+        onLogoImagePicked = viewModel::onLogoImagePicked,
+        onRemoveLogo = viewModel::onRemoveLogo,
+        onImportCodeFromImage = viewModel::onImportCodeFromImage,
+        onConsumeFeedbackMessage = viewModel::consumeFeedbackMessage,
+        onSaveClick = {
+          viewModel.saveCard { navController.popBackStack() }
+        },
+        onBack = { navController.popBackStack() },
+      )
+    }
+
+    composable(
+      route = VaultRoutes.WALLET_DETAIL,
+      arguments = listOf(navArgument(VaultRoutes.WALLET_CARD_ID_ARG) { type = NavType.StringType }),
+    ) { backStackEntry ->
+      val cardId = backStackEntry.arguments?.getString(VaultRoutes.WALLET_CARD_ID_ARG).orEmpty()
+      val detailFactory =
+        VaultViewModelFactory(
+          credentialRepository = appContainer.credentialRepository,
+          appPreferencesRepository = appContainer.appPreferencesRepository,
+          walletRepository = appContainer.walletRepository,
+          walletCardId = cardId,
+        )
+      val viewModel: WalletCardDetailViewModel = viewModel(factory = detailFactory)
+      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+      WalletCardDetailScreen(
+        uiState = uiState,
+        onBack = { navController.popBackStack() },
+        onEditClick = { navController.navigate(VaultRoutes.walletEdit(cardId)) },
+        onToggleFavorite = viewModel::onToggleFavorite,
+        onSelectDisplayMode = viewModel::onSelectDisplayMode,
+        onOpenFullscreen = viewModel::onOpenFullscreen,
+        onDismissFullscreen = viewModel::onDismissFullscreen,
+        onOpenDeleteDialog = viewModel::onOpenDeleteDialog,
+        onDismissDeleteDialog = viewModel::onDismissDeleteDialog,
+        onConfirmDelete = {
+          viewModel.onConfirmDelete { navController.popBackStack() }
+        },
+        clipboardAutoClearEnabled = clipboardAutoClearEnabled,
       )
     }
   }

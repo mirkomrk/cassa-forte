@@ -67,6 +67,7 @@ fun DashboardScreen(
   onAddCredentialClick: () -> Unit,
   onBackupClick: () -> Unit,
   onSettingsClick: () -> Unit,
+  onWalletClick: (() -> Unit)? = null,
 ) {
   val customColors = VaultThemeColors.current
   val fabContentColor =
@@ -79,6 +80,7 @@ fun DashboardScreen(
       VaultDashboardTopBar(
         onOpenBackup = onBackupClick,
         onOpenSettings = onSettingsClick,
+        onOpenWallet = onWalletClick,
       )
     },
     floatingActionButton = {

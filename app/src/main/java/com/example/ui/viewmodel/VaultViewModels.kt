@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -19,6 +20,7 @@ import com.example.data.security.VaultAuthRepository
 import com.example.data.security.VaultCryptoEngine
 import com.example.data.security.VaultCsvExportManager
 import com.example.data.security.VaultSessionManager
+import com.example.data.wallet.WalletRepository
 import com.example.model.Credential
 import com.example.model.CredentialCategory
 import com.example.model.CredentialIconSource
@@ -713,6 +715,9 @@ class VaultViewModelFactory(
   private val csvExportManager: VaultCsvExportManager? = null,
   private val metaStore: VaultMetaStore? = null,
   private val credentialId: String? = null,
+  private val walletRepository: WalletRepository? = null,
+  private val walletCardId: String? = null,
+  private val appContext: Context? = null,
 ) : ViewModelProvider.Factory {
   @Suppress("UNCHECKED_CAST")
   override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -747,6 +752,7 @@ class VaultViewModelFactory(
           sessionManager = requireNotNull(sessionManager),
           credentialRepository = credentialRepository,
           backupManager = backupManager,
+          walletRepository = walletRepository,
         ) as T
       modelClass.isAssignableFrom(BackupViewModel::class.java) ->
         BackupViewModel(
@@ -754,10 +760,25 @@ class VaultViewModelFactory(
           backupManager = requireNotNull(backupManager),
           csvExportManager = csvExportManager,
           metaStore = metaStore,
+          walletRepository = walletRepository,
         ) as T
       modelClass.isAssignableFrom(UpdatesViewModel::class.java) ->
         UpdatesViewModel(
           preferencesRepository = appPreferencesRepository,
+        ) as T
+      modelClass.isAssignableFrom(WalletListViewModel::class.java) ->
+        WalletListViewModel(repository = requireNotNull(walletRepository)) as T
+      modelClass.isAssignableFrom(AddEditWalletCardViewModel::class.java) ->
+        AddEditWalletCardViewModel(
+          repository = requireNotNull(walletRepository),
+          cardId = walletCardId,
+          iconStorageManager = iconStorageManager,
+          appContext = appContext,
+        ) as T
+      modelClass.isAssignableFrom(WalletCardDetailViewModel::class.java) ->
+        WalletCardDetailViewModel(
+          cardId = requireNotNull(walletCardId),
+          repository = requireNotNull(walletRepository),
         ) as T
       else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

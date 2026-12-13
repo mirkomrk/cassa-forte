@@ -16,6 +16,8 @@ import com.example.data.security.VaultAuthRepository
 import com.example.data.security.VaultBackupManager
 import com.example.data.security.VaultCsvExportManager
 import com.example.data.security.VaultSessionManager
+import com.example.data.wallet.RoomWalletRepository
+import com.example.data.wallet.WalletRepository
 
 class VaultAppContainer(context: Context) {
   private val appContext = context.applicationContext
@@ -66,12 +68,21 @@ class VaultAppContainer(context: Context) {
     )
   }
 
+  val walletRepository: WalletRepository by lazy {
+    RoomWalletRepository(
+      dao = database.walletCardDao(),
+      sessionManager = sessionManager,
+      iconStorageManager = iconStorageManager,
+    )
+  }
+
   val backupManager: VaultBackupManager by lazy {
     VaultBackupManager(
       context = appContext,
       credentialRepository = credentialRepository,
       metaStore = metaStore,
       iconStorageManager = iconStorageManager,
+      walletRepository = walletRepository,
     )
   }
 

@@ -8,12 +8,13 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-  entities = [CredentialEntity::class],
-  version = 3,
+  entities = [CredentialEntity::class, WalletCardEntity::class],
+  version = 4,
   exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
   abstract fun credentialDao(): CredentialDao
+  abstract fun walletCardDao(): WalletCardDao
 
   companion object {
     @Volatile private var instance: VaultDatabase? = null
@@ -48,6 +49,23 @@ abstract class VaultDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_3_4 =
+      object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `wallet_cards` (
+              `id` TEXT NOT NULL,
+              `encryptedPayload` TEXT NOT NULL DEFAULT '',
+              `payloadIv` TEXT NOT NULL DEFAULT '',
+              `isEncrypted` INTEGER NOT NULL DEFAULT 1,
+              PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+          )
+        }
+      }
+
     fun getInstance(context: Context): VaultDatabase {
       return instance
         ?: synchronized(this) {
@@ -57,7 +75,7 @@ abstract class VaultDatabase : RoomDatabase() {
                 VaultDatabase::class.java,
                 "vault_database",
               )
-              .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+              .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
               .fallbackToDestructiveMigration(false)
               .build()
               .also { instance = it }

@@ -19,11 +19,6 @@ android {
       (providers.gradleProperty("githubRepo").orNull ?: System.getenv("GITHUB_REPOSITORY") ?: "").trim()
     val escapedGithubRepo = githubRepo.replace("\\", "\\\\").replace("\"", "\\\"")
 
-    val allowScreenshots =
-      (providers.gradleProperty("allowScreenshots").orNull
-        ?: providers.environmentVariable("ALLOW_SCREENSHOTS").orNull
-        ?: "false").equals("true", ignoreCase = true)
-
     applicationId = "com.aistudio.vault.mrxkqp"
     minSdk = 24
     targetSdk = 36
@@ -31,7 +26,6 @@ android {
     versionName = overrideVersionName ?: "1.0.0-beta"
 
     buildConfigField("String", "GITHUB_REPOSITORY", "\"$escapedGithubRepo\"")
-    buildConfigField("boolean", "ALLOW_SCREENSHOTS", allowScreenshots.toString())
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -103,10 +97,12 @@ dependencies {
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.biometric)
-  // implementation(libs.androidx.camera.camera2)
-  // implementation(libs.androidx.camera.core)
-  // implementation(libs.androidx.camera.lifecycle)
-  // implementation(libs.androidx.camera.view)
+  implementation(libs.androidx.camera.camera2)
+  implementation(libs.androidx.camera.core)
+  implementation(libs.androidx.camera.lifecycle)
+  implementation(libs.androidx.camera.view)
+  implementation(libs.google.mlkit.barcode.scanning)
+  implementation(libs.zxing.core)
   implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
@@ -167,13 +163,8 @@ tasks.register<Copy>("packageCassaForteDebugApk") {
 }
 
 val releaseArtifactVersionName = android.defaultConfig.versionName ?: "1.0.0-beta"
-val releaseScreenshotMode =
-  (providers.gradleProperty("allowScreenshots").orNull
-    ?: providers.environmentVariable("ALLOW_SCREENSHOTS").orNull
-    ?: "false").equals("true", ignoreCase = true)
-val releaseApkSuffix = if (releaseScreenshotMode) "-screenshot-test" else ""
-val releaseApkFileName = "CassaForte-v$releaseArtifactVersionName$releaseApkSuffix.apk"
-val releaseAabFileName = "CassaForte-v$releaseArtifactVersionName$releaseApkSuffix.aab"
+val releaseApkFileName = "CassaForte-v$releaseArtifactVersionName.apk"
+val releaseAabFileName = "CassaForte-v$releaseArtifactVersionName.aab"
 
 tasks.register<Copy>("packageCassaForteReleaseApk") {
   dependsOn("assembleRelease")

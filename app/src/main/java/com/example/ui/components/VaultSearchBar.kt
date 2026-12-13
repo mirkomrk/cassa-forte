@@ -37,6 +37,7 @@ fun VaultSearchBar(
   query: String,
   onQueryChange: (String) -> Unit,
   modifier: Modifier = Modifier,
+  placeholder: String? = null,
 ) {
   val focusManager = LocalFocusManager.current
   val customColors = VaultThemeColors.current
@@ -57,7 +58,7 @@ fun VaultSearchBar(
           .testTag("dashboard_search_input"),
       placeholder = {
         Text(
-          text = stringResource(R.string.dashboard_search_placeholder),
+          text = placeholder ?: stringResource(R.string.dashboard_search_placeholder),
           style = MaterialTheme.typography.bodyMedium,
           color = customColors.secondaryText,
           maxLines = 1,
