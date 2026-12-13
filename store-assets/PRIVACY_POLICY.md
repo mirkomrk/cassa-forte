@@ -1,32 +1,38 @@
 # Informativa sulla Privacy — Cassa Forte
 
-**Ultimo aggiornamento:** Versione 1.0.0
+**Ultimo aggiornamento:** Versione 1.0.0-beta
 
-**Cassa Forte** (`com.aistudio.vault.mrxkqp`) è un'applicazione Android progettata per funzionare **esclusivamente offline** sul dispositivo dell'utente.
+**Cassa Forte** (`com.aistudio.vault.mrxkqp`) è un'applicazione Android progettata per custodire credenziali, carte fedeltà (**Wallet**) e copie digitali di documenti personali (**Documenti**) **esclusivamente in locale** sul dispositivo dell'utente.
 
 ## 1. Dati raccolti o trasmessi
-- **Nessuna raccolta dati o telemetria:** Cassa Forte **non** invia credenziali, note, backup, statistiche o identificativi personali a nessun server.
-- **Uso limitato di `INTERNET` (solo aggiornamenti):** il permesso `INTERNET` è dichiarato esclusivamente per consentire all'utente, su azione esplicita in *Impostazioni → Aggiornamenti*, di interrogare l'API pubblica di **GitHub Releases** per verificare la disponibilità di nuove versioni dell'app.
+- **Nessuna raccolta dati o telemetria:** Cassa Forte **non** invia credenziali, carte Wallet, codici a barre, documenti, immagini, PDF, note, backup o identificativi personali a nessun server esterno.
+- **Elaborazione 100% locale:** la scansione dei codici a barre / QR Code del Wallet e l'acquisizione fotografica o PDF dei Documenti avvengono interamente sul dispositivo.
+- **Uso limitato di `INTERNET` (solo aggiornamenti):** il permesso `INTERNET` è utilizzato esclusivamente quando l'utente avvia manualmente la verifica in *Impostazioni → Aggiornamenti* per interrogare l'API pubblica di **GitHub Releases**.
 - **Nessuna pubblicità o analytics:** l'app non integra SDK pubblicitari né librerie di tracciamento.
 
-## 2. Archiviazione locale dei dati
-- Le credenziali inserite dall'utente vengono memorizzate esclusivamente nella memoria privata dell'applicazione su dispositivo, cifrate localmente con **AES-256-GCM**.
-- Le preferenze di aspetto (inclusi i temi personalizzati salvati) sono salvate localmente tramite Jetpack DataStore / SharedPreferences private.
-- L'auto-backup cloud di Android (`android:allowBackup="false"`) è disabilitato per evitare copie automatiche non gestite direttamente dall'utente.
+## 2. Archiviazione locale e sicurezza dei dati
+- **Credenziali, Wallet e Documenti cifrati:** tutti i record in archivio (credenziali, carte fedeltà del Wallet e metadati dei Documenti) sono memorizzati esclusivamente nel database privato dell'applicazione, cifrati localmente con **AES-256-GCM**.
+- **Allegati sensibili di Documenti:** le immagini fronte/retro e i file PDF importati o fotografati sono salvati esclusivamente nella cartella privata dell'applicazione (`filesDir/vault_documents_enc`) in file cifrati **AES-256-GCM** (`.enc`). Nessuna copia in chiaro viene salvata nella galleria fotografica o in cartelle pubbliche del telefono.
+- **Visualizzazione temporanea PDF:** per il rendering multipagina tramite `PdfRenderer`, l'eventuale buffer temporaneo in area privata viene distrutto immediatamente al termine della decodifica e alla chiusura della sezione.
+- **Ri-autenticazione sezione Documenti:** l'accesso alla sezione **Documenti** richiede un'ulteriore verifica locale tramite PIN, sequenza o biometria; all'uscita dalla sezione l'accesso viene nuovamente bloccato e la cache decifrata in RAM viene azzerata.
+- **Preferenze grafiche:** i temi personalizzati salvati e le impostazioni dell'app sono conservati localmente tramite Jetpack DataStore / SharedPreferences private.
+- **Esclusione dai backup non cifrati:** `android:allowBackup="false"` insieme alle regole in `backup_rules.xml` e `data_extraction_rules.xml` impediscono backup cloud automatici o trasferimenti automatici non cifrati di database, preferenze e file allegati.
 
-## 3. Permessi di sistema e visibilità pacchetti
-- **`USE_BIOMETRIC`:** utilizzato esclusivamente per verificare l'identità dell'utente tramite il prompt biometrico locale del sistema Android. I dati biometrici restano gestiti dal sistema operativo e non sono accessibili all'app.
-- **`INTERNET`:** utilizzato solo su richiesta manuale dell'utente per leggere l'elenco release pubbliche su GitHub (`api.github.com`) e aprire nel browser il link ufficiale dell'eventuale APK di aggiornamento.
-- **Visibilità app/pacchetti icone (`<queries>`):** usata esclusivamente sul dispositivo per consentire all'utente di scegliere un'icona da associare a una credenziale dai launcher/icon pack compatibili installati, salvandone eventualmente una copia locale privata. L'elenco delle app installate non viene salvato né trasmesso all'esterno.
-- **Selettore file di sistema (Storage Access Framework):** usato solo su azione esplicita dell'utente per scegliere dove salvare o da dove leggere un file `.vault` o `.csv`.
+## 3. Permessi di sistema e selettori Android
+- **`USE_BIOMETRIC`:** utilizzato esclusivamente per verificare l'identità dell'utente tramite il prompt biometrico locale di Android per lo sblocco dell'app e della sezione Documenti. I dati biometrici non sono accessibili all'applicazione.
+- **`CAMERA`:** richiesto a runtime **solo** quando l'utente apre esplicitamente lo scanner codici del **Wallet** o la fotocamera fronte/retro nella sezione **Documenti**. Gli scatti vengono acquisiti direttamente in memoria RAM e mai salvati nella galleria di sistema.
+- **`INTERNET`:** utilizzato solo su richiesta manuale dell'utente per leggere le release pubbliche su GitHub (`api.github.com`) e aprire nel browser il link ufficiale dell'eventuale `.apk` di aggiornamento.
+- **Android Photo Picker e Storage Access Framework (`OpenDocument`):** usati solo su azione esplicita dell'utente per selezionare immagini o file PDF e per scegliere dove salvare o da dove leggere un file `.vault` o `.csv`, senza richiedere permessi ampi di accesso alla memoria (`READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`).
+- **Visibilità app/pacchetti icone (`<queries>`):** usata esclusivamente in locale per selezionare un'icona da associare a una credenziale dai launcher o icon pack installati. L'elenco delle app non viene salvato né trasmesso all'esterno.
 
-## 4. Backup `.vault` ed esportazione CSV
-- I file `.vault` generati su richiesta dell'utente sono cifrati con password scelta dall'utente (PBKDF2-HMAC-SHA256 + AES-256-GCM). La responsabilità della custodia del file esportato e della relativa password spetta all'utente.
-- I file `.csv` esportati su richiesta esplicita contengono **dati in chiaro non cifrati**: l'utente viene avvisato prima della scrittura su disco ed è responsabile della loro custodia o eliminazione sicura.
+## 4. Backup cifrati `.vault` ed esportazione CSV
+- I file `.vault` (formato v4) generati su richiesta dell'utente racchiudono in un unico contenitore cifrato (PBKDF2-HMAC-SHA256 + AES-256-GCM con password scelta dall'utente) credenziali, carte Wallet con loghi e Documenti con immagini fronte/retro e PDF. La custodia del file esportato e della password di backup spetta all'utente.
+- I file `.csv` esportabili su richiesta esplicita contengono esclusivamente credenziali **in chiaro non cifrate**: l'utente viene avvisato prima del salvataggio ed è responsabile della loro custodia o eliminazione sicura.
 
-## 5. Sicurezza degli appunti e della schermata
-- L'app abilita `FLAG_SECURE` per impedire la cattura della schermata da app terze e nascondere i contenuti sensibili nell'anteprima delle app recenti.
-- Quando abilitata la relativa opzione (attiva per impostazione predefinita), password e chiavi di recupero copiate vengono marcate come sensibili (Android 13+) e rimosse automaticamente dagli appunti dopo 30 secondi o al blocco della cassaforte.
+## 5. Sicurezza della schermata, appunti e notifiche
+- L'app impone **`FLAG_SECURE`** a livello di finestra e sui dialoghi modali (`SecureFlagPolicy.SecureOn`) per bloccare screenshot, registrazioni dello schermo e anteprime nella lista delle app recenti.
+- Le scadenze dei documenti vengono evidenziate esclusivamente **all'interno dell'app**, senza inviare notifiche di sistema che possano esporre dati personali sulla schermata di blocco.
+- Quando abilitata la pulizia automatica degli appunti, password, chiavi di recupero e numeri documento copiati vengono marcati come sensibili (Android 13+) e cancellati automaticamente dopo 30 secondi o al blocco del vault.
 
 ## 6. Eliminazione dei dati
-- È possibile eliminare singole credenziali dall'app oppure cancellare l'intero archivio locale disinstallando l'applicazione o cancellandone i dati dalle impostazioni di Android.
+- È possibile eliminare singole credenziali, carte Wallet, documenti o singoli allegati (fronte/retro/PDF) direttamente dall'app, oppure rimuovere l'intero archivio locale cancellando i dati dell'app o disinstallandola.

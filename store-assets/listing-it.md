@@ -1,4 +1,4 @@
-# Scheda Google Play Store — Cassa Forte (v1.0.0)
+# Scheda Google Play Store — Cassa Forte (v1.0.0 Beta)
 
 ## Metadati principali
 
@@ -6,55 +6,62 @@
 - **Lingua predefinita:** Italiano (`it-IT`)
 - **Categoria:** Produttività *(o Strumenti)*
 - **Prezzo / Modello:** Gratuita, nessuna pubblicità, nessun acquisto in-app
-- **Classificazione contenuto / Sicurezza dati:** Nessun dato raccolto né condiviso con terze parti; funzionamento 100% offline.
+- **Classificazione contenuto / Sicurezza dati:** Nessun dato raccolto né condiviso con terze parti; funzionamento offline per credenziali, Wallet e Documenti.
 
 ---
 
 ## Descrizione breve (max 80 caratteri)
 
 ```text
-Cassaforte offline per credenziali con AES-256-GCM, biometria e backup .vault
+Cassaforte offline per password, carte Wallet e documenti con AES-256-GCM
 ```
-*(77 caratteri — conforme al limite Google Play di 80 caratteri)*
+*(73 caratteri — conforme al limite Google Play di 80 caratteri)*
 
 ---
 
 ## Descrizione completa
 
 ```text
-Cassa Forte è un archivio offline minimalista per proteggere password, account e note sensibili direttamente sul tuo dispositivo Android, senza cloud e senza connessione Internet.
+Cassa Forte è la tua cassaforte digitale offline per custodire in sicurezza password, carte fedeltà Wallet e documenti personali direttamente sul dispositivo Android, protetti da cifratura locale AES-256-GCM.
 
 SICUREZZA LOCALE PRIMA DI TUTTO
-• Cifratura autenticata AES-256-GCM per le credenziali salvate sul dispositivo.
-• Protezione dell'accesso con PIN, sequenza di sblocco o biometria di sistema.
-• Chiave di recupero locale per riottenere l'accesso in caso di dimenticanza del PIN o della sequenza.
-• Protezione della schermata contro acquisizioni accidentali e app recenti (FLAG_SECURE).
-• Pulizia automatica degli appunti dopo 30 secondi alla copia di password o chiavi sensibili (disattivabile dalle impostazioni) e pulizia immediata al blocco.
+• Cifratura autenticata AES-256-GCM su database e allegati locali (PBKDF2-HMAC-SHA256 + Android Keystore).
+• Protezione dell'accesso con PIN, sequenza 3x3 o biometria di sistema e chiave di recupero locale a 24 caratteri.
+• Protezione attiva contro screenshot, registrazioni schermo e anteprima nelle app recenti (FLAG_SECURE).
+• Pulizia automatica degli appunti dopo 30 secondi alla copia di dati sensibili e pulizia immediata al blocco.
+
+PASSWORD E CREDENZIALI IN ORDINE
+• Organizzazione per categorie, ricerca rapida, generatore password e icone da preset, app installate o icon pack compatibili salvate localmente.
+• Temi personalizzati su 10 slot colore (Chiaro / Scuro / Sistema) salvabili con nome, duplicabili e modificabili.
+
+WALLET — CARTE FEDELTÀ E CARTE SPESA
+• Raccogli tessere dei supermercati, carte carburante, negozi, farmacie e carte fedeltà.
+• Acquisisci QR Code e codici a barre (EAN-8, EAN-13, UPC-A, UPC-E, Code 128, Code 39, PDF417) tramite fotocamera, immagine da galleria o inserimento manuale, con riconoscimento interamente locale sul dispositivo.
+• Visualizza il codice ingrandito alle casse con filtri per categoria, preferiti e ricerca istantanea.
+
+DOCUMENTI — ARCHIVIO PRIVATO AD ALTA SICUREZZA
+• Conserva in locale copie cifrate di Codice fiscale, Tessera sanitaria, Carta d'identità, Patente di guida, Passaporto e altri documenti personalizzati.
+• Richiede nuovamente PIN, sequenza o biometria all'ingresso della sezione e si riblocca automaticamente all'uscita.
+• Acquisisci fronte e retro con la fotocamera direttamente in memoria (senza salvare copie in galleria), importa immagini o PDF e visualizzali a schermo intero con zoom (pinch-to-zoom) e lettore PDF multipagina.
+• Evidenziazione in-app delle scadenze prossime senza esporre dati nelle notifiche di sistema.
 
 BACKUP CIFRATI .VAULT E IMPORT/EXPORT CSV
-• Esporta l'intero archivio (credenziali, categorie, note, icone e metadati) in un file proprietario .vault protetto da password dedicata (PBKDF2 + AES-256-GCM), indipendente dal vecchio dispositivo.
-• Ripristina in sicurezza con anteprima del contenuto, rilevamento dei duplicati e scelta tra aggiunta o sostituzione senza alterare i dati esistenti in caso di errore.
-• Importa ed esporta in formato CSV tramite il selettore di sistema Android (Storage Access Framework), con avviso esplicito prima di esportare dati non cifrati.
+• Esporta e ripristina l'intero archivio (credenziali, carte Wallet e documenti con fronte/retro e PDF) in un file .vault protetto da password dedicata (PBKDF2 + AES-256-GCM), con anteprima e gestione duplicati.
+• Importazione ed esportazione CSV delle credenziali tramite il selettore di sistema Android con avviso esplicito.
 
-ORDINE E PERSONALIZZAZIONE ESSENZIALE
-• Organizzazione per categorie, ricerca rapida e badge informativi essenziali.
-• Icone predefinite, icone delle app installate o selezione diretta dai pacchetti icone compatibili presenti sul telefono, salvate localmente per resistere a riavvii o disinstallazioni del pacchetto.
-• Interfaccia pulita, tema chiaro/scuro personalizzabile e nessuna distrazione.
-
-Cassa Forte non richiede permessi di rete, non mostra pubblicità e non invia mai le tue credenziali all'esterno.
+Nessuna pubblicità, nessun tracciamento, nessun cloud proprietario per i tuoi dati personali.
 ```
 
 ---
 
-## Note di rilascio — Versione 1.0.0
+## Note di rilascio — Versione 1.0.0 Beta
 
 ```text
-Prima release ufficiale 1.0.0 di Cassa Forte:
-• Archivio offline cifrato con sblocco tramite PIN, sequenza, chiave di recupero e biometria.
-• Esportazione e ripristino sicuro tramite backup cifrati .vault indipendenti dal dispositivo.
-• Importazione ed esportazione CSV tramite selettore di sistema Android.
-• Selezione icone da preset, app installate e pacchetti icone compatibili con salvataggio locale.
-• Tema personalizzabile, protezione schermata FLAG_SECURE e pulizia automatica degli appunti.
+Novità di Cassa Forte v1.0.0 Beta:
+• Nuova sezione privata Documenti (pulsante centrale): archivio cifrato AES-256-GCM per documenti personali con ri-autenticazione dedicata, acquisizione fronte/retro in RAM, importazione PDF, zoom immagini e avvisi scadenza in-app.
+• Nuova sezione Wallet: gestione carte fedeltà e tessere con scanner locale QR Code e codici a barre (ML Kit / ZXing).
+• Backup cifrati .vault v4 completi di credenziali, carte Wallet e documenti con allegati.
+• Temi personalizzati salvabili, ricerca aggiornamenti GitHub in-app e protezione anti-screenshot FLAG_SECURE rafforzata.
 ```
 
 ---
@@ -64,4 +71,4 @@ Prima release ufficiale 1.0.0 di Cassa Forte:
 - `store-assets/icon-play-fullbleed-512x512.png` (`512x512` PNG pieno `#000000` consigliato per Google Play Console, che applica automaticamente la maschera circolare/squircle)
 - `store-assets/icon-512x512.png` (`512x512` PNG circolare su fondo trasparente per vetrine esterne/GitHub)
 - `store-assets/feature-graphic-1024x500.png` (`1024x500` PNG)
-- `store-assets/screenshots/`: aggiungere almeno 4 screenshot reali acquisiti su dispositivo/emulatore prima dell'invio a Google Play (vedi `store-assets/screenshots/README.md`).
+- `store-assets/screenshots/`: aggiungere screenshot reali acquisiti su dispositivo/emulatore prima della pubblicazione finale (vedi `store-assets/screenshots/README.md`).

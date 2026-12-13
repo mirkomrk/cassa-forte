@@ -1,0 +1,31 @@
+# Registro delle modifiche — Cassa Forte
+
+## [1.0.0-beta]
+
+### Sicurezza e Architettura Core
+- Cifratura locale autenticata **AES-256-GCM** con derivazione **PBKDF2-HMAC-SHA256** (`210.000` iterazioni) e Android Keystore.
+- Sblocco multi-fattore con PIN, sequenza 3x3, biometria di sistema (`USE_BIOMETRIC`) e chiave di recupero a 24 caratteri con gestione caratteri ambigui (`0`/`O`, `1`/`I`).
+- Protezione anti-acquisizione **`FLAG_SECURE`** attiva sull'intera app e su tutti i dialoghi (`SecureFlagPolicy.SecureOn`), oltre alla pulizia automatica degli appunti dopo 30 secondi.
+- Esclusione totale da backup automatici cloud/dispositivo (`android:allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`).
+
+### Credenziali e Personalizzazione
+- Archivio credenziali con ricerca, filtri per categoria, generatore password e icone da preset, app installate e icon pack compatibili salvate localmente.
+- Sistema **Temi personalizzati salvabili (`Salva tema`)** su 10 slot colore separati per modalità Chiaro, Scuro e Sistema, con salvataggio, applicazione, modifica, duplicazione ed eliminazione con conferma.
+- Controllo manuale aggiornamenti in-app (**Impostazioni → Aggiornamenti**) tramite GitHub Releases API con riconoscimento release stabili/beta, changelog e download diretto dell'asset `.apk`.
+
+### Wallet — Carte Fedeltà e Carte Spesa
+- Sezione **Wallet** nella barra di navigazione inferiore (a sinistra) per carte fedeltà, tessere supermercati e carte spesa.
+- Categorie (`Supermercato`, `Carburante`, `Negozi`, `Farmacia`, `Abbigliamento`, `Altro`), preferiti, ricerca per nome/numero e ordinamento alfabetico o per preferiti.
+- Acquisizione codici locale sul dispositivo tramite **CameraX + ML Kit + ZXing**, importazione immagine da Photo Picker o inserimento manuale, con supporto a **QR Code, EAN-8, EAN-13, UPC-A, UPC-E, Code 128, Code 39 e PDF417**.
+- Preservazione esatta di codice e formato originali e scheda di visualizzazione ingrandita per la lettura alle casse.
+
+### Documenti — Archivio Privato Sensibile
+- Nuovo **pulsante circolare centrale** nella barra inferiore dedicato alla sezione privata **Documenti**.
+- **Ri-autenticazione obbligatoria** all'apertura di Documenti (PIN, Sequenza o Biometria) e blocco automatico immediato con pulizia della cache in RAM quando si esce dalla sezione o si blocca la cassaforte.
+- Supporto per `Codice fiscale`, `Tessera sanitaria`, `Carta d'identità`, `Patente di guida`, `Passaporto` e `Altro documento` personalizzato, con intestatario, numero documento, data emissione, data scadenza, ente di rilascio, **fronte**, **retro**, **PDF** e note.
+- Acquisizione fotografica fronte/retro **CameraX** diretta in memoria RAM (nessuna copia in galleria), importazione immagini tramite **Photo Picker** e importazione **PDF** tramite **Storage Access Framework**.
+- Scheda dettaglio con separazione Fronte/Retro, zoom immagini a schermo intero (**pinch-to-zoom `1x–5x`**), visualizzatore **PDF multipagina** (`PdfRenderer`), sostituzione/rimozione individuale allegati, ricerca/filtri ed evidenziazione scadenze prossime in-app.
+- Cifratura locale AES-256-GCM dei record in Room (`vault_documents`, `MIGRATION_4_5`) e degli allegati binari `.enc` nella cartella privata `filesDir/vault_documents_enc`.
+
+### Backup `.vault` (v4)
+- Formato cifrato `.vault` aggiornato alla versione 4 per includere in modo integrale e cifrato credenziali, carte Wallet (con loghi) e documenti (con immagini fronte/retro e PDF), mantenendo compatibilità con i backup v1, v2 e v3.
