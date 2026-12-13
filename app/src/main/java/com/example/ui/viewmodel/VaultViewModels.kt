@@ -9,6 +9,8 @@ import com.example.R
 import com.example.data.AppPreferencesRepository
 import com.example.data.CredentialRepository
 import com.example.data.VaultMetaStore
+import com.example.data.documents.DocumentFileStorage
+import com.example.data.documents.DocumentRepository
 import com.example.data.icons.IconPackEntry
 import com.example.data.icons.IconPackInfo
 import com.example.data.icons.IconPackProvider
@@ -717,6 +719,9 @@ class VaultViewModelFactory(
   private val credentialId: String? = null,
   private val walletRepository: WalletRepository? = null,
   private val walletCardId: String? = null,
+  private val documentRepository: DocumentRepository? = null,
+  private val documentFileStorage: DocumentFileStorage? = null,
+  private val documentId: String? = null,
   private val appContext: Context? = null,
 ) : ViewModelProvider.Factory {
   @Suppress("UNCHECKED_CAST")
@@ -753,6 +758,7 @@ class VaultViewModelFactory(
           credentialRepository = credentialRepository,
           backupManager = backupManager,
           walletRepository = walletRepository,
+          documentRepository = documentRepository,
         ) as T
       modelClass.isAssignableFrom(BackupViewModel::class.java) ->
         BackupViewModel(
@@ -761,6 +767,7 @@ class VaultViewModelFactory(
           csvExportManager = csvExportManager,
           metaStore = metaStore,
           walletRepository = walletRepository,
+          documentRepository = documentRepository,
         ) as T
       modelClass.isAssignableFrom(UpdatesViewModel::class.java) ->
         UpdatesViewModel(
@@ -779,6 +786,25 @@ class VaultViewModelFactory(
         WalletCardDetailViewModel(
           cardId = requireNotNull(walletCardId),
           repository = requireNotNull(walletRepository),
+        ) as T
+      modelClass.isAssignableFrom(DocumentsAuthGateViewModel::class.java) ->
+        DocumentsAuthGateViewModel(
+          authRepository = requireNotNull(authRepository),
+          sessionManager = requireNotNull(sessionManager),
+        ) as T
+      modelClass.isAssignableFrom(DocumentsListViewModel::class.java) ->
+        DocumentsListViewModel(repository = requireNotNull(documentRepository)) as T
+      modelClass.isAssignableFrom(AddEditDocumentViewModel::class.java) ->
+        AddEditDocumentViewModel(
+          repository = requireNotNull(documentRepository),
+          fileStorage = documentFileStorage,
+          documentId = documentId,
+        ) as T
+      modelClass.isAssignableFrom(DocumentDetailViewModel::class.java) ->
+        DocumentDetailViewModel(
+          documentId = requireNotNull(documentId),
+          repository = requireNotNull(documentRepository),
+          fileStorage = documentFileStorage,
         ) as T
       else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

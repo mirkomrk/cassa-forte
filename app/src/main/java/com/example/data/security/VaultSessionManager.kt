@@ -20,6 +20,9 @@ class VaultSessionManager(
     )
   val gateState: StateFlow<VaultGateState> = _gateState.asStateFlow()
 
+  private val _isDocumentsUnlocked = MutableStateFlow(false)
+  val isDocumentsUnlocked: StateFlow<Boolean> = _isDocumentsUnlocked.asStateFlow()
+
   private var unlockedMasterKey: ByteArray? = null
   private var lastInteractionMillis: Long = clock()
   private var backgroundedAtMillis: Long? = null
@@ -29,6 +32,7 @@ class VaultSessionManager(
     unlockedMasterKey?.let { VaultCryptoEngine.wipe(it) }
     unlockedMasterKey = masterKey.copyOf()
     VaultCryptoEngine.wipe(masterKey)
+    _isDocumentsUnlocked.value = false
     lastInteractionMillis = clock()
     backgroundedAtMillis = null
     externalPickerActiveSinceMillis = null
@@ -37,7 +41,18 @@ class VaultSessionManager(
 
   fun getMasterKeyCopy(): ByteArray? = unlockedMasterKey?.copyOf()
 
+  fun unlockDocumentsSection() {
+    if (_gateState.value == VaultGateState.UNLOCKED && unlockedMasterKey != null) {
+      _isDocumentsUnlocked.value = true
+    }
+  }
+
+  fun lockDocumentsSection() {
+    _isDocumentsUnlocked.value = false
+  }
+
   fun lock() {
+    _isDocumentsUnlocked.value = false
     unlockedMasterKey?.let { VaultCryptoEngine.wipe(it) }
     unlockedMasterKey = null
     backgroundedAtMillis = null

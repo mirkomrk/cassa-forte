@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import com.example.data.CredentialRepository
 import com.example.data.VaultMetaStore
+import com.example.data.documents.DocumentFileStorage
+import com.example.data.documents.DocumentRepository
 import com.example.data.icons.IconStorageManager
 import com.example.data.security.VaultCryptoEngine.hexToByteArray
 import com.example.data.security.VaultCryptoEngine.toHexString
@@ -11,7 +13,9 @@ import com.example.data.wallet.WalletRepository
 import com.example.model.Credential
 import com.example.model.CredentialCategory
 import com.example.model.CredentialIconSource
+import com.example.model.DocumentType
 import com.example.model.ServiceIconType
+import com.example.model.VaultDocument
 import com.example.model.WalletCard
 import com.example.model.WalletCategory
 import com.example.model.WalletCodeFormat
@@ -69,6 +73,26 @@ data class BackupWalletCardRecord(
 )
 
 @JsonClass(generateAdapter = true)
+data class BackupDocumentRecord(
+  val id: String,
+  val name: String,
+  val type: String = DocumentType.IDENTITY_CARD.name,
+  val customTypeName: String = "",
+  val holderName: String = "",
+  val documentNumber: String = "",
+  val issueDateMillis: Long? = null,
+  val expiryDateMillis: Long? = null,
+  val issuingAuthority: String = "",
+  val frontImageBase64: String = "",
+  val backImageBase64: String = "",
+  val pdfBase64: String = "",
+  val pdfFileName: String = "",
+  val notes: String = "",
+  val createdAtMillis: Long = 0L,
+  val updatedAtMillis: Long = 0L,
+)
+
+@JsonClass(generateAdapter = true)
 data class BackupPayload(
   val version: Int = 2,
   val appName: String = "CASSA FORTE",
@@ -82,6 +106,9 @@ data class BackupPayload(
   val walletCardsCount: Int = 0,
   val walletPayloadSha256Hex: String = "",
   val walletCards: List<BackupWalletCardRecord> = emptyList(),
+  val documentsCount: Int = 0,
+  val documentsPayloadSha256Hex: String = "",
+  val documents: List<BackupDocumentRecord> = emptyList(),
 )
 
 @JsonClass(generateAdapter = true)
@@ -106,6 +133,16 @@ data class RestoredWalletCardEntry(
   val logoPngBytes: ByteArray?,
 )
 
+data class RestoredDocumentEntry(
+  val document: VaultDocument,
+  val frontImageBytes: ByteArray?,
+  val backImageBytes: ByteArray?,
+  val pdfBytes: ByteArray?,
+) {
+  val hasAttachments: Boolean
+    get() = frontImageBytes != null || backImageBytes != null || pdfBytes != null
+}
+
 data class BackupPreviewItem(
   val credential: Credential,
   val hasCustomIcon: Boolean,
@@ -115,6 +152,12 @@ data class BackupPreviewItem(
 data class BackupWalletPreviewItem(
   val card: WalletCard,
   val hasCustomLogo: Boolean,
+  val isDuplicate: Boolean,
+)
+
+data class BackupDocumentPreviewItem(
+  val document: VaultDocument,
+  val hasAttachments: Boolean,
   val isDuplicate: Boolean,
 )
 
@@ -134,6 +177,10 @@ data class BackupPreviewReport(
   val walletEntries: List<RestoredWalletCardEntry> = emptyList(),
   val walletDuplicateCount: Int = 0,
   val walletNewCount: Int = 0,
+  val documentItems: List<BackupDocumentPreviewItem> = emptyList(),
+  val documentEntries: List<RestoredDocumentEntry> = emptyList(),
+  val documentDuplicateCount: Int = 0,
+  val documentNewCount: Int = 0,
 )
 
 sealed interface BackupDecryptResult {
@@ -147,12 +194,16 @@ sealed interface BackupDecryptResult {
     val categoriesSummary: List<String> = emptyList(),
     val integrityVerified: Boolean = true,
     val walletEntries: List<RestoredWalletCardEntry> = emptyList(),
+    val documentEntries: List<RestoredDocumentEntry> = emptyList(),
   ) : BackupDecryptResult {
     val credentials: List<Credential>
       get() = entries.map { it.credential }
 
     val walletCards: List<WalletCard>
       get() = walletEntries.map { it.card }
+
+    val documents: List<VaultDocument>
+      get() = documentEntries.map { it.document }
   }
 
   data object InvalidFormat : BackupDecryptResult
@@ -197,6 +248,19 @@ internal object WalletCardDuplicateResolver {
     findMatchingExisting(incoming, existing) != null
 }
 
+internal object DocumentDuplicateResolver {
+  fun findMatchingExisting(incoming: VaultDocument, existing: List<VaultDocument>): VaultDocument? =
+    existing.firstOrNull { it.id == incoming.id }
+      ?: existing.firstOrNull { current ->
+        current.name.trim().equals(incoming.name.trim(), ignoreCase = true) &&
+          current.type == incoming.type &&
+          current.holderName.trim().equals(incoming.holderName.trim(), ignoreCase = true)
+      }
+
+  fun isDuplicate(incoming: VaultDocument, existing: List<VaultDocument>): Boolean =
+    findMatchingExisting(incoming, existing) != null
+}
+
 class VaultBackupManager(
   private val context: Context?,
   private val credentialRepository: CredentialRepository,
@@ -207,6 +271,8 @@ class VaultBackupManager(
   private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
   private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.Default,
   private val walletRepository: WalletRepository? = null,
+  private val documentRepository: DocumentRepository? = null,
+  private val documentFileStorage: DocumentFileStorage? = null,
 ) {
   private val moshi: Moshi = Moshi.Builder().build()
   private val payloadAdapter = moshi.adapter(BackupPayload::class.java)
@@ -218,6 +284,10 @@ class VaultBackupManager(
   private val walletRecordsListAdapter =
     moshi.adapter<List<BackupWalletCardRecord>>(
       Types.newParameterizedType(List::class.java, BackupWalletCardRecord::class.java)
+    )
+  private val documentRecordsListAdapter =
+    moshi.adapter<List<BackupDocumentRecord>>(
+      Types.newParameterizedType(List::class.java, BackupDocumentRecord::class.java)
     )
 
   private val _lastBackupTimestamp = MutableStateFlow(metaStore.getLastBackupTimestamp())
@@ -231,6 +301,7 @@ class VaultBackupManager(
     credentials: List<Credential>,
     passphrase: CharArray,
     walletCards: List<WalletCard> = emptyList(),
+    documents: List<VaultDocument> = emptyList(),
   ): ByteArray =
     withContext(cryptoDispatcher) {
       val salt = VaultCryptoEngine.generateSalt()
@@ -291,18 +362,81 @@ class VaultBackupManager(
             )
           }
 
+        val documentRecords =
+          documents.map { doc ->
+            val frontB64 =
+              if (doc.frontImagePath.isNotBlank()) {
+                val raw = documentFileStorage?.readDecryptedBytes(doc.frontImagePath)
+                if (raw != null) {
+                  try {
+                    VaultCryptoEngine.encodeBase64(raw)
+                  } finally {
+                    VaultCryptoEngine.wipe(raw)
+                  }
+                } else ""
+              } else ""
+            val backB64 =
+              if (doc.backImagePath.isNotBlank()) {
+                val raw = documentFileStorage?.readDecryptedBytes(doc.backImagePath)
+                if (raw != null) {
+                  try {
+                    VaultCryptoEngine.encodeBase64(raw)
+                  } finally {
+                    VaultCryptoEngine.wipe(raw)
+                  }
+                } else ""
+              } else ""
+            val pdfB64 =
+              if (doc.pdfPath.isNotBlank()) {
+                val raw = documentFileStorage?.readDecryptedBytes(doc.pdfPath)
+                if (raw != null) {
+                  try {
+                    VaultCryptoEngine.encodeBase64(raw)
+                  } finally {
+                    VaultCryptoEngine.wipe(raw)
+                  }
+                } else ""
+              } else ""
+            BackupDocumentRecord(
+              id = doc.id,
+              name = doc.name,
+              type = doc.type.name,
+              customTypeName = doc.customTypeName,
+              holderName = doc.holderName,
+              documentNumber = doc.documentNumber,
+              issueDateMillis = doc.issueDateMillis,
+              expiryDateMillis = doc.expiryDateMillis,
+              issuingAuthority = doc.issuingAuthority,
+              frontImageBase64 = frontB64,
+              backImageBase64 = backB64,
+              pdfBase64 = pdfB64,
+              pdfFileName = doc.pdfFileName,
+              notes = doc.notes,
+              createdAtMillis = doc.createdAtMillis,
+              updatedAtMillis = doc.updatedAtMillis,
+            )
+          }
+
         val customIconsCount =
           records.count { it.iconPngHex.isNotBlank() } +
             walletRecords.count { it.logoPngHex.isNotBlank() }
         val categoriesSummary =
           (credentials.map { it.category.italianName } +
-            walletCards.map { "Wallet: ${it.category.italianName}" })
+            walletCards.map { "Wallet: ${it.category.italianName}" } +
+            documents.map { "Documenti: ${it.displayTypeName}" })
             .distinct()
             .sorted()
         val digestHex = computeRecordsSha256Hex(records)
         val walletDigestHex =
           if (walletRecords.isEmpty()) "" else computeWalletRecordsSha256Hex(walletRecords)
-        val payloadVersion = if (walletRecords.isEmpty()) 2 else 3
+        val documentsDigestHex =
+          if (documentRecords.isEmpty()) "" else computeDocumentRecordsSha256Hex(documentRecords)
+        val payloadVersion =
+          when {
+            documentRecords.isNotEmpty() -> 4
+            walletRecords.isNotEmpty() -> 3
+            else -> 2
+          }
 
         val payloadJson =
           payloadAdapter.toJson(
@@ -319,6 +453,9 @@ class VaultBackupManager(
               walletCardsCount = walletRecords.size,
               walletPayloadSha256Hex = walletDigestHex,
               walletCards = walletRecords,
+              documentsCount = documentRecords.size,
+              documentsPayloadSha256Hex = documentsDigestHex,
+              documents = documentRecords,
             )
           )
         val aad = buildV2Aad(BACKUP_FORMAT_V2, KDF_PBKDF2_SHA256, pbkdf2Iterations)
@@ -424,6 +561,29 @@ class VaultBackupManager(
           }
         }
 
+        if (
+          payload.version >= 4 ||
+            payload.documentsPayloadSha256Hex.isNotBlank() ||
+            payload.documents.isNotEmpty() ||
+            payload.documentsCount > 0
+        ) {
+          if (payload.documentsCount != payload.documents.size) {
+            return@withContext BackupDecryptResult.IntegrityCheckFailed
+          }
+          if (payload.documents.isNotEmpty() || payload.documentsPayloadSha256Hex.isNotBlank()) {
+            val expectedDocHash = computeDocumentRecordsSha256Hex(payload.documents)
+            val providedDocBytes =
+              runCatching { payload.documentsPayloadSha256Hex.hexToByteArray() }.getOrNull()
+            val expectedDocBytes = expectedDocHash.hexToByteArray()
+            if (
+              providedDocBytes == null ||
+                !MessageDigest.isEqual(providedDocBytes, expectedDocBytes)
+            ) {
+              return@withContext BackupDecryptResult.IntegrityCheckFailed
+            }
+          }
+        }
+
         val entries =
           payload.credentials.map { rec ->
             val pngBytes =
@@ -506,10 +666,52 @@ class VaultBackupManager(
             )
           }
 
+        val documentEntries =
+          payload.documents.map { rec ->
+            val frontBytes =
+              if (rec.frontImageBase64.isNotBlank()) {
+                VaultCryptoEngine.decodeBase64(rec.frontImageBase64)?.takeIf { it.isNotEmpty() }
+              } else null
+            val backBytes =
+              if (rec.backImageBase64.isNotBlank()) {
+                VaultCryptoEngine.decodeBase64(rec.backImageBase64)?.takeIf { it.isNotEmpty() }
+              } else null
+            val pdfBytes =
+              if (rec.pdfBase64.isNotBlank()) {
+                VaultCryptoEngine.decodeBase64(rec.pdfBase64)?.takeIf { it.isNotEmpty() }
+              } else null
+            val doc =
+              VaultDocument(
+                id = rec.id.ifBlank { UUID.randomUUID().toString() },
+                name = rec.name,
+                type = DocumentType.entries.firstOrNull { it.name == rec.type } ?: DocumentType.CUSTOM,
+                customTypeName = rec.customTypeName,
+                holderName = rec.holderName,
+                documentNumber = rec.documentNumber,
+                issueDateMillis = rec.issueDateMillis,
+                expiryDateMillis = rec.expiryDateMillis,
+                issuingAuthority = rec.issuingAuthority,
+                frontImagePath = "",
+                backImagePath = "",
+                pdfPath = "",
+                pdfFileName = if (pdfBytes != null) rec.pdfFileName else "",
+                notes = rec.notes,
+                createdAtMillis = rec.createdAtMillis,
+                updatedAtMillis = rec.updatedAtMillis,
+              )
+            RestoredDocumentEntry(
+              document = doc,
+              frontImageBytes = frontBytes,
+              backImageBytes = backBytes,
+              pdfBytes = pdfBytes,
+            )
+          }
+
         val categories =
           payload.categoriesSummary.ifEmpty {
             (entries.map { it.credential.category.italianName } +
-              walletEntries.map { "Wallet: ${it.card.category.italianName}" })
+              walletEntries.map { "Wallet: ${it.card.category.italianName}" } +
+              documentEntries.map { "Documenti: ${it.document.displayTypeName}" })
               .distinct()
               .sorted()
           }
@@ -525,6 +727,7 @@ class VaultBackupManager(
           categoriesSummary = categories,
           integrityVerified = true,
           walletEntries = walletEntries,
+          documentEntries = documentEntries,
         )
       } finally {
         VaultCryptoEngine.wipe(key, salt)
@@ -550,8 +753,18 @@ class VaultBackupManager(
           isDuplicate = WalletCardDuplicateResolver.isDuplicate(entry.card, existingCards),
         )
       }
+    val existingDocs = documentRepository?.getAllDocumentsSnapshot().orEmpty()
+    val documentPreviewItems =
+      decrypted.documentEntries.map { entry ->
+        BackupDocumentPreviewItem(
+          document = entry.document,
+          hasAttachments = entry.hasAttachments,
+          isDuplicate = DocumentDuplicateResolver.isDuplicate(entry.document, existingDocs),
+        )
+      }
     val dupCount = previewItems.count { it.isDuplicate }
     val walletDupCount = walletPreviewItems.count { it.isDuplicate }
+    val docDupCount = documentPreviewItems.count { it.isDuplicate }
     return BackupPreviewReport(
       appName = decrypted.appName,
       backupId = decrypted.backupId,
@@ -568,6 +781,10 @@ class VaultBackupManager(
       walletEntries = decrypted.walletEntries,
       walletDuplicateCount = walletDupCount,
       walletNewCount = walletPreviewItems.size - walletDupCount,
+      documentItems = documentPreviewItems,
+      documentEntries = decrypted.documentEntries,
+      documentDuplicateCount = docDupCount,
+      documentNewCount = documentPreviewItems.size - docDupCount,
     )
   }
 
@@ -575,8 +792,10 @@ class VaultBackupManager(
     entries: List<RestoredBackupEntry>,
     mergeMode: RestoreMergeMode,
     walletEntries: List<RestoredWalletCardEntry> = emptyList(),
+    documentEntries: List<RestoredDocumentEntry> = emptyList(),
   ): BackupOperationResult {
     val newlyCreatedIcons = mutableListOf<String>()
+    val newlyCreatedDocAttachments = mutableListOf<String>()
     return try {
       val existing = credentialRepository.getAllCredentialsSnapshot()
       val itemsToPersist = mutableListOf<Credential>()
@@ -667,9 +886,73 @@ class VaultBackupManager(
         }
       }
 
-      BackupOperationResult.Success(itemsToPersist.size + cardsToPersist.size)
+      val docRepo = documentRepository
+      val docsToPersist = mutableListOf<VaultDocument>()
+      if (docRepo != null && (documentEntries.isNotEmpty() || mergeMode == RestoreMergeMode.REPLACE_ALL)) {
+        val existingDocs = docRepo.getAllDocumentsSnapshot()
+        for (entry in documentEntries) {
+          val matched = DocumentDuplicateResolver.findMatchingExisting(entry.document, existingDocs)
+          if (mergeMode == RestoreMergeMode.ADD_SKIP_DUPLICATES && matched != null) {
+            continue
+          }
+
+          val resolvedId =
+            when {
+              mergeMode == RestoreMergeMode.ADD_OVERWRITE_DUPLICATES && matched != null -> matched.id
+              else -> entry.document.id
+            }
+
+          var frontPath = ""
+          entry.frontImageBytes?.let { bytes ->
+            val saved = documentFileStorage?.saveEncryptedRawAttachment(bytes, isPdf = false)
+            if (saved != null) {
+              newlyCreatedDocAttachments.add(saved)
+              frontPath = saved
+            }
+          }
+
+          var backPath = ""
+          entry.backImageBytes?.let { bytes ->
+            val saved = documentFileStorage?.saveEncryptedRawAttachment(bytes, isPdf = false)
+            if (saved != null) {
+              newlyCreatedDocAttachments.add(saved)
+              backPath = saved
+            }
+          }
+
+          var pdfPath = ""
+          entry.pdfBytes?.let { bytes ->
+            val saved = documentFileStorage?.saveEncryptedRawAttachment(bytes, isPdf = true)
+            if (saved != null) {
+              newlyCreatedDocAttachments.add(saved)
+              pdfPath = saved
+            }
+          }
+
+          docsToPersist.add(
+            entry.document.copy(
+              id = resolvedId,
+              frontImagePath = frontPath,
+              backImagePath = backPath,
+              pdfPath = pdfPath,
+              pdfFileName = if (pdfPath.isNotBlank()) entry.document.pdfFileName else "",
+            )
+          )
+        }
+
+        when (mergeMode) {
+          RestoreMergeMode.REPLACE_ALL -> docRepo.replaceAllDocuments(docsToPersist)
+          RestoreMergeMode.ADD_SKIP_DUPLICATES,
+          RestoreMergeMode.ADD_OVERWRITE_DUPLICATES -> docRepo.mergeDocuments(docsToPersist)
+        }
+      }
+
+      BackupOperationResult.Success(itemsToPersist.size + cardsToPersist.size + docsToPersist.size)
     } catch (_: Throwable) {
       newlyCreatedIcons.forEach { runCatching { iconStorageManager?.deleteIconFile(it) } }
+      newlyCreatedDocAttachments.forEach {
+        runCatching { documentFileStorage?.deleteAttachment(it) }
+      }
       BackupOperationResult.IoFailure
     }
   }
@@ -681,11 +964,13 @@ class VaultBackupManager(
     }
     val snapshot = credentialRepository.getAllCredentialsSnapshot()
     val walletSnapshot = walletRepository?.getAllCardsSnapshot().orEmpty()
-    if (snapshot.isEmpty() && walletSnapshot.isEmpty()) {
+    val documentsSnapshot = documentRepository?.getAllDocumentsSnapshot().orEmpty()
+    if (snapshot.isEmpty() && walletSnapshot.isEmpty() && documentsSnapshot.isEmpty()) {
       VaultCryptoEngine.wipe(passphrase)
       return BackupOperationResult.EmptyVault
     }
-    val encryptedBytes = createEncryptedBackupBytes(snapshot, passphrase, walletSnapshot)
+    val encryptedBytes =
+      createEncryptedBackupBytes(snapshot, passphrase, walletSnapshot, documentsSnapshot)
     val written =
       withContext(ioDispatcher) {
         runCatching {
@@ -700,7 +985,9 @@ class VaultBackupManager(
     val now = clock()
     metaStore.setLastBackupTimestamp(now)
     _lastBackupTimestamp.value = now
-    return BackupOperationResult.Success(snapshot.size + walletSnapshot.size)
+    return BackupOperationResult.Success(
+      snapshot.size + walletSnapshot.size + documentsSnapshot.size
+    )
   }
 
   suspend fun decryptBackupFromUri(uri: Uri, passphrase: CharArray): BackupDecryptResult {
@@ -734,7 +1021,12 @@ class VaultBackupManager(
       else RestoreMergeMode.ADD_OVERWRITE_DUPLICATES
     return when (val decrypted = decryptBackupFromUri(uri, passphrase)) {
       is BackupDecryptResult.Success ->
-        applyBackupRestore(decrypted.entries, mode, decrypted.walletEntries)
+        applyBackupRestore(
+          decrypted.entries,
+          mode,
+          decrypted.walletEntries,
+          decrypted.documentEntries,
+        )
       BackupDecryptResult.InvalidFormat -> BackupOperationResult.InvalidFormat
       BackupDecryptResult.IntegrityCheckFailed -> BackupOperationResult.IntegrityCheckFailed
       BackupDecryptResult.WrongPasswordOrCorrupted -> BackupOperationResult.WrongPasswordOrCorrupted
@@ -753,6 +1045,12 @@ class VaultBackupManager(
     return digest.toHexString()
   }
 
+  private fun computeDocumentRecordsSha256Hex(records: List<BackupDocumentRecord>): String {
+    val canonicalJson = documentRecordsListAdapter.toJson(records).toByteArray(Charsets.UTF_8)
+    val digest = MessageDigest.getInstance("SHA-256").digest(canonicalJson)
+    return digest.toHexString()
+  }
+
   private fun buildV2Aad(format: String, kdf: String, iterations: Int): String =
     "$format|$kdf|$iterations"
 
@@ -761,6 +1059,6 @@ class VaultBackupManager(
     const val BACKUP_FORMAT_V2 = "CASSAFORTE_VAULT_V2"
     const val KDF_PBKDF2_SHA256 = "PBKDF2WithHmacSHA256"
     const val MIN_PASSPHRASE_LENGTH = 8
-    private const val MAX_BACKUP_BYTES = 25 * 1024 * 1024 // 25 MB safety cap
+    private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024 // 64 MB safety cap for attachments
   }
 }

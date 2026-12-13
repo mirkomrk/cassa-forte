@@ -8,13 +8,14 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-  entities = [CredentialEntity::class, WalletCardEntity::class],
-  version = 4,
+  entities = [CredentialEntity::class, WalletCardEntity::class, VaultDocumentEntity::class],
+  version = 5,
   exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
   abstract fun credentialDao(): CredentialDao
   abstract fun walletCardDao(): WalletCardDao
+  abstract fun vaultDocumentDao(): VaultDocumentDao
 
   companion object {
     @Volatile private var instance: VaultDatabase? = null
@@ -66,6 +67,23 @@ abstract class VaultDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_4_5 =
+      object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `vault_documents` (
+              `id` TEXT NOT NULL,
+              `encryptedPayload` TEXT NOT NULL DEFAULT '',
+              `payloadIv` TEXT NOT NULL DEFAULT '',
+              `isEncrypted` INTEGER NOT NULL DEFAULT 1,
+              PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+          )
+        }
+      }
+
     fun getInstance(context: Context): VaultDatabase {
       return instance
         ?: synchronized(this) {
@@ -75,7 +93,7 @@ abstract class VaultDatabase : RoomDatabase() {
                 VaultDatabase::class.java,
                 "vault_database",
               )
-              .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+              .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
               .fallbackToDestructiveMigration(false)
               .build()
               .also { instance = it }

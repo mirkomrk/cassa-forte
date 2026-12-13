@@ -1,10 +1,15 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Wallet
@@ -41,9 +47,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
@@ -73,6 +82,7 @@ fun DashboardScreen(
   onBackupClick: () -> Unit,
   onSettingsClick: () -> Unit,
   onWalletClick: (() -> Unit)? = null,
+  onDocumentsClick: (() -> Unit)? = null,
 ) {
   val customColors = VaultThemeColors.current
   val fabContentColor =
@@ -94,7 +104,7 @@ fun DashboardScreen(
     ) {
       LazyColumn(
         modifier = Modifier.fillMaxSize().widthIn(max = 600.dp),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 114.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         item(key = "search_bar") {
@@ -219,7 +229,7 @@ fun DashboardScreen(
         }
       }
 
-      Row(
+      Box(
         modifier =
           Modifier
             .align(Alignment.BottomCenter)
@@ -227,8 +237,6 @@ fun DashboardScreen(
             .widthIn(max = 600.dp)
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
       ) {
         if (onWalletClick != null) {
           val walletCd = stringResource(R.string.cd_wallet)
@@ -236,6 +244,7 @@ fun DashboardScreen(
             onClick = onWalletClick,
             modifier =
               Modifier
+                .align(Alignment.CenterStart)
                 .heightIn(min = 56.dp)
                 .semantics { contentDescription = walletCd }
                 .testTag("dashboard_wallet_button"),
@@ -263,13 +272,52 @@ fun DashboardScreen(
               )
             }
           }
-        } else {
-          Spacer(modifier = Modifier.size(1.dp))
+        }
+
+        if (onDocumentsClick != null) {
+          val documentsCd = stringResource(R.string.cd_documents)
+          val interactionSource = remember { MutableInteractionSource() }
+          val isPressed by interactionSource.collectIsPressedAsState()
+          val pressScale by
+            animateFloatAsState(
+              targetValue = if (isPressed) 0.93f else 1f,
+              animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+              label = "documents_fab_scale",
+            )
+          Surface(
+            onClick = onDocumentsClick,
+            interactionSource = interactionSource,
+            modifier =
+              Modifier
+                .align(Alignment.Center)
+                .size(64.dp)
+                .scale(pressScale)
+                .semantics { contentDescription = documentsCd }
+                .testTag("dashboard_documents_fab"),
+            shape = CircleShape,
+            color = customColors.selectedButton,
+            contentColor = customColors.selectedButtonText,
+            border = BorderStroke(1.5.dp, customColors.primaryButton.copy(alpha = 0.65f)),
+            shadowElevation = 5.dp,
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Icon(
+                imageVector = Icons.Outlined.Description,
+                contentDescription = documentsCd,
+                tint = customColors.selectedButtonText,
+                modifier = Modifier.size(28.dp),
+              )
+            }
+          }
         }
 
         FloatingActionButton(
           onClick = onAddCredentialClick,
-          modifier = Modifier.size(56.dp).testTag("dashboard_add_fab"),
+          modifier =
+            Modifier
+              .align(Alignment.CenterEnd)
+              .size(56.dp)
+              .testTag("dashboard_add_fab"),
           shape = CircleShape,
           containerColor = customColors.primaryButton,
           contentColor = fabContentColor,

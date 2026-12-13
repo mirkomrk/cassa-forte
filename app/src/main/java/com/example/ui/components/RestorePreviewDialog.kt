@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -163,6 +164,19 @@ fun VaultRestorePreviewDialog(
                 color = customColors.primaryText,
               )
             }
+            if (state.documentItems.isNotEmpty()) {
+              Text(
+                text =
+                  stringResource(
+                    R.string.restore_meta_documents_counts,
+                    state.documentItems.size,
+                    state.documentNewCount,
+                    state.documentDuplicateCount,
+                  ),
+                style = MaterialTheme.typography.titleSmall,
+                color = customColors.primaryText,
+              )
+            }
             if (state.categoriesSummary.isNotEmpty()) {
               Text(
                 text =
@@ -302,6 +316,64 @@ fun VaultRestorePreviewDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color =
                       if (walletItem.isDuplicate) customColors.secondaryText
+                      else customColors.selectedButtonText,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                  )
+                }
+              }
+              HorizontalDivider(color = customColors.border)
+            }
+            items(state.documentItems) { docItem ->
+              Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = docItem.document.name,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = customColors.primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text =
+                      listOfNotNull(
+                        "Documenti",
+                        docItem.document.displayTypeName,
+                        docItem.document.holderName.takeIf { it.isNotBlank() },
+                      ).joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = customColors.secondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+                if (docItem.hasAttachments) {
+                  Icon(
+                    imageVector = Icons.Outlined.Description,
+                    contentDescription = stringResource(R.string.restore_badge_has_attachment),
+                    tint = customColors.icon,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Spacer(modifier = Modifier.width(6.dp))
+                }
+                Surface(
+                  shape = RoundedCornerShape(6.dp),
+                  color =
+                    if (docItem.isDuplicate) customColors.surface
+                    else customColors.selectedButton,
+                  border = BorderStroke(1.dp, customColors.border),
+                ) {
+                  Text(
+                    text =
+                      stringResource(
+                        if (docItem.isDuplicate) R.string.restore_badge_duplicate
+                        else R.string.restore_badge_new,
+                      ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                      if (docItem.isDuplicate) customColors.secondaryText
                       else customColors.selectedButtonText,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                   )

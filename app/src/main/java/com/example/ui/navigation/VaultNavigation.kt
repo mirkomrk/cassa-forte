@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -24,14 +25,22 @@ import com.example.ui.screens.CredentialDetailScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.UpdatesScreen
+import com.example.ui.screens.documents.AddEditDocumentScreen
+import com.example.ui.screens.documents.DocumentDetailScreen
+import com.example.ui.screens.documents.DocumentsAuthGateScreen
+import com.example.ui.screens.documents.DocumentsListScreen
 import com.example.ui.screens.wallet.AddEditWalletCardScreen
 import com.example.ui.screens.wallet.WalletCardDetailScreen
 import com.example.ui.screens.wallet.WalletListScreen
 import com.example.ui.viewmodel.AddCredentialViewModel
+import com.example.ui.viewmodel.AddEditDocumentViewModel
 import com.example.ui.viewmodel.AddEditWalletCardViewModel
 import com.example.ui.viewmodel.BackupViewModel
 import com.example.ui.viewmodel.CredentialDetailViewModel
 import com.example.ui.viewmodel.DashboardViewModel
+import com.example.ui.viewmodel.DocumentDetailViewModel
+import com.example.ui.viewmodel.DocumentsAuthGateViewModel
+import com.example.ui.viewmodel.DocumentsListViewModel
 import com.example.ui.viewmodel.SettingsViewModel
 import com.example.ui.viewmodel.UpdatesViewModel
 import com.example.ui.viewmodel.VaultViewModelFactory
@@ -52,6 +61,11 @@ object VaultRoutes {
   const val WALLET_CARD_ID_ARG = "walletCardId"
   const val WALLET_DETAIL = "wallet_detail/{$WALLET_CARD_ID_ARG}"
   const val WALLET_EDIT = "wallet_edit/{$WALLET_CARD_ID_ARG}"
+  const val DOCUMENTS = "documents"
+  const val DOCUMENTS_ADD = "documents_add"
+  const val DOCUMENT_ID_ARG = "documentId"
+  const val DOCUMENTS_DETAIL = "documents_detail/{$DOCUMENT_ID_ARG}"
+  const val DOCUMENTS_EDIT = "documents_edit/{$DOCUMENT_ID_ARG}"
 
   fun credentialDetail(id: String): String = "credential_detail/${Uri.encode(id)}"
 
@@ -60,6 +74,10 @@ object VaultRoutes {
   fun walletDetail(id: String): String = "wallet_detail/${Uri.encode(id)}"
 
   fun walletEdit(id: String): String = "wallet_edit/${Uri.encode(id)}"
+
+  fun documentDetail(id: String): String = "documents_detail/${Uri.encode(id)}"
+
+  fun documentEdit(id: String): String = "documents_edit/${Uri.encode(id)}"
 }
 
 @Composable
@@ -68,6 +86,19 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
   val appContext = LocalContext.current.applicationContext
   val clipboardAutoClearEnabled by
     appContainer.appPreferencesRepository.clipboardAutoClearEnabled.collectAsStateWithLifecycle()
+  val isDocumentsUnlocked by
+    appContainer.sessionManager.isDocumentsUnlocked.collectAsStateWithLifecycle()
+
+  LaunchedEffect(navController) {
+    navController.currentBackStackEntryFlow.collect { entry ->
+      val route = entry.destination.route
+      if (route != null && !route.startsWith(VaultRoutes.DOCUMENTS)) {
+        appContainer.sessionManager.lockDocumentsSection()
+        appContainer.documentFileStorage.clearMemoryCache()
+      }
+    }
+  }
+
   val factory =
     VaultViewModelFactory(
       credentialRepository = appContainer.credentialRepository,
@@ -81,6 +112,8 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
       csvExportManager = appContainer.csvExportManager,
       metaStore = appContainer.metaStore,
       walletRepository = appContainer.walletRepository,
+      documentRepository = appContainer.documentRepository,
+      documentFileStorage = appContainer.documentFileStorage,
       appContext = appContext,
     )
 
@@ -130,6 +163,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onBackupClick = { navController.navigate(VaultRoutes.BACKUP_RESTORE) },
         onSettingsClick = { navController.navigate(VaultRoutes.SETTINGS) },
         onWalletClick = { navController.navigate(VaultRoutes.WALLET) },
+        onDocumentsClick = { navController.navigate(VaultRoutes.DOCUMENTS) },
       )
     }
 
@@ -482,6 +516,221 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         },
         clipboardAutoClearEnabled = clipboardAutoClearEnabled,
       )
+    }
+
+    composable(route = VaultRoutes.DOCUMENTS) {
+      if (!isDocumentsUnlocked) {
+        val gateVm: DocumentsAuthGateViewModel = viewModel(factory = factory)
+        LaunchedEffect(Unit) { gateVm.syncState() }
+        val gateState by gateVm.uiState.collectAsStateWithLifecycle()
+
+        DocumentsAuthGateScreen(
+          uiState = gateState,
+          onSelectMethod = gateVm::selectMethod,
+          onPinDigit = gateVm::onPinDigit,
+          onPinBackspace = gateVm::onPinBackspace,
+          onPinSubmit = gateVm::onPinSubmit,
+          onPatternSubmit = gateVm::onPatternSubmit,
+          onCreateBiometricCipher = gateVm::createBiometricCipher,
+          onBiometricSuccess = gateVm::onBiometricSuccess,
+          onBiometricError = gateVm::onBiometricError,
+          onBack = {
+            appContainer.sessionManager.lockDocumentsSection()
+            appContainer.documentFileStorage.clearMemoryCache()
+            navController.popBackStack()
+          },
+        )
+      } else {
+        val listVm: DocumentsListViewModel = viewModel(factory = factory)
+        val uiState by listVm.uiState.collectAsStateWithLifecycle()
+
+        DocumentsListScreen(
+          uiState = uiState,
+          onSearchQueryChange = listVm::onSearchQueryChange,
+          onFilterSelected = listVm::onFilterSelected,
+          onCycleSortOrder = listVm::cycleSortOrder,
+          onDocumentClick = { docId ->
+            navController.navigate(VaultRoutes.documentDetail(docId))
+          },
+          onAddDocumentClick = { navController.navigate(VaultRoutes.DOCUMENTS_ADD) },
+          onBack = {
+            appContainer.sessionManager.lockDocumentsSection()
+            appContainer.documentFileStorage.clearMemoryCache()
+            navController.popBackStack()
+          },
+        )
+      }
+    }
+
+    composable(route = VaultRoutes.DOCUMENTS_ADD) {
+      if (!isDocumentsUnlocked) {
+        val gateVm: DocumentsAuthGateViewModel = viewModel(factory = factory)
+        val gateState by gateVm.uiState.collectAsStateWithLifecycle()
+        DocumentsAuthGateScreen(
+          uiState = gateState,
+          onSelectMethod = gateVm::selectMethod,
+          onPinDigit = gateVm::onPinDigit,
+          onPinBackspace = gateVm::onPinBackspace,
+          onPinSubmit = gateVm::onPinSubmit,
+          onPatternSubmit = gateVm::onPatternSubmit,
+          onCreateBiometricCipher = gateVm::createBiometricCipher,
+          onBiometricSuccess = gateVm::onBiometricSuccess,
+          onBiometricError = gateVm::onBiometricError,
+          onBack = { navController.popBackStack() },
+        )
+      } else {
+        val addVm: AddEditDocumentViewModel = viewModel(factory = factory)
+        val uiState by addVm.uiState.collectAsStateWithLifecycle()
+
+        AddEditDocumentScreen(
+          uiState = uiState,
+          onNameChange = addVm::onNameChange,
+          onTypeSelected = addVm::onTypeSelected,
+          onCustomTypeNameChange = addVm::onCustomTypeNameChange,
+          onHolderNameChange = addVm::onHolderNameChange,
+          onDocumentNumberChange = addVm::onDocumentNumberChange,
+          onIssueDateSelected = addVm::onIssueDateSelected,
+          onExpiryDateSelected = addVm::onExpiryDateSelected,
+          onAuthorityChange = addVm::onAuthorityChange,
+          onNotesChange = addVm::onNotesChange,
+          onCapturedFrontBytes = addVm::onCapturedFrontImageBytes,
+          onCapturedBackBytes = addVm::onCapturedBackImageBytes,
+          onFrontImagePicked = addVm::onFrontImagePicked,
+          onBackImagePicked = addVm::onBackImagePicked,
+          onRemoveFrontImage = addVm::onRemoveFrontImage,
+          onRemoveBackImage = addVm::onRemoveBackImage,
+          onPdfPicked = addVm::onPdfPicked,
+          onRemovePdf = addVm::onRemovePdf,
+          onConsumeFeedbackError = addVm::consumeFeedbackError,
+          onSaveClick = {
+            addVm.saveDocument { navController.popBackStack() }
+          },
+          onBack = { navController.popBackStack() },
+        )
+      }
+    }
+
+    composable(
+      route = VaultRoutes.DOCUMENTS_EDIT,
+      arguments = listOf(navArgument(VaultRoutes.DOCUMENT_ID_ARG) { type = NavType.StringType }),
+    ) { backStackEntry ->
+      if (!isDocumentsUnlocked) {
+        val gateVm: DocumentsAuthGateViewModel = viewModel(factory = factory)
+        val gateState by gateVm.uiState.collectAsStateWithLifecycle()
+        DocumentsAuthGateScreen(
+          uiState = gateState,
+          onSelectMethod = gateVm::selectMethod,
+          onPinDigit = gateVm::onPinDigit,
+          onPinBackspace = gateVm::onPinBackspace,
+          onPinSubmit = gateVm::onPinSubmit,
+          onPatternSubmit = gateVm::onPatternSubmit,
+          onCreateBiometricCipher = gateVm::createBiometricCipher,
+          onBiometricSuccess = gateVm::onBiometricSuccess,
+          onBiometricError = gateVm::onBiometricError,
+          onBack = { navController.popBackStack() },
+        )
+      } else {
+        val docId = backStackEntry.arguments?.getString(VaultRoutes.DOCUMENT_ID_ARG).orEmpty()
+        val editFactory =
+          VaultViewModelFactory(
+            credentialRepository = appContainer.credentialRepository,
+            appPreferencesRepository = appContainer.appPreferencesRepository,
+            documentRepository = appContainer.documentRepository,
+            documentFileStorage = appContainer.documentFileStorage,
+            documentId = docId,
+            appContext = appContext,
+          )
+        val editVm: AddEditDocumentViewModel = viewModel(factory = editFactory)
+        val uiState by editVm.uiState.collectAsStateWithLifecycle()
+
+        AddEditDocumentScreen(
+          uiState = uiState,
+          onNameChange = editVm::onNameChange,
+          onTypeSelected = editVm::onTypeSelected,
+          onCustomTypeNameChange = editVm::onCustomTypeNameChange,
+          onHolderNameChange = editVm::onHolderNameChange,
+          onDocumentNumberChange = editVm::onDocumentNumberChange,
+          onIssueDateSelected = editVm::onIssueDateSelected,
+          onExpiryDateSelected = editVm::onExpiryDateSelected,
+          onAuthorityChange = editVm::onAuthorityChange,
+          onNotesChange = editVm::onNotesChange,
+          onCapturedFrontBytes = editVm::onCapturedFrontImageBytes,
+          onCapturedBackBytes = editVm::onCapturedBackImageBytes,
+          onFrontImagePicked = editVm::onFrontImagePicked,
+          onBackImagePicked = editVm::onBackImagePicked,
+          onRemoveFrontImage = editVm::onRemoveFrontImage,
+          onRemoveBackImage = editVm::onRemoveBackImage,
+          onPdfPicked = editVm::onPdfPicked,
+          onRemovePdf = editVm::onRemovePdf,
+          onConsumeFeedbackError = editVm::consumeFeedbackError,
+          onSaveClick = {
+            editVm.saveDocument { navController.popBackStack() }
+          },
+          onBack = { navController.popBackStack() },
+        )
+      }
+    }
+
+    composable(
+      route = VaultRoutes.DOCUMENTS_DETAIL,
+      arguments = listOf(navArgument(VaultRoutes.DOCUMENT_ID_ARG) { type = NavType.StringType }),
+    ) { backStackEntry ->
+      if (!isDocumentsUnlocked) {
+        val gateVm: DocumentsAuthGateViewModel = viewModel(factory = factory)
+        val gateState by gateVm.uiState.collectAsStateWithLifecycle()
+        DocumentsAuthGateScreen(
+          uiState = gateState,
+          onSelectMethod = gateVm::selectMethod,
+          onPinDigit = gateVm::onPinDigit,
+          onPinBackspace = gateVm::onPinBackspace,
+          onPinSubmit = gateVm::onPinSubmit,
+          onPatternSubmit = gateVm::onPatternSubmit,
+          onCreateBiometricCipher = gateVm::createBiometricCipher,
+          onBiometricSuccess = gateVm::onBiometricSuccess,
+          onBiometricError = gateVm::onBiometricError,
+          onBack = { navController.popBackStack() },
+        )
+      } else {
+        val docId = backStackEntry.arguments?.getString(VaultRoutes.DOCUMENT_ID_ARG).orEmpty()
+        val detailFactory =
+          VaultViewModelFactory(
+            credentialRepository = appContainer.credentialRepository,
+            appPreferencesRepository = appContainer.appPreferencesRepository,
+            documentRepository = appContainer.documentRepository,
+            documentFileStorage = appContainer.documentFileStorage,
+            documentId = docId,
+            appContext = appContext,
+          )
+        val detailVm: DocumentDetailViewModel = viewModel(factory = detailFactory)
+        val uiState by detailVm.uiState.collectAsStateWithLifecycle()
+
+        DocumentDetailScreen(
+          uiState = uiState,
+          clipboardAutoClearEnabled = clipboardAutoClearEnabled,
+          onBack = { navController.popBackStack() },
+          onEditClick = { navController.navigate(VaultRoutes.documentEdit(docId)) },
+          onOpenFullscreenFront = detailVm::openFullscreenFront,
+          onOpenFullscreenBack = detailVm::openFullscreenBack,
+          onDismissFullscreenImage = detailVm::dismissFullscreenImage,
+          onOpenFullscreenPdf = detailVm::openFullscreenPdf,
+          onSelectPdfPage = detailVm::selectPdfPage,
+          onDismissFullscreenPdf = detailVm::dismissFullscreenPdf,
+          onReplaceFrontFromBytes = detailVm::replaceFrontFromBytes,
+          onReplaceFrontFromUri = detailVm::replaceFrontFromUri,
+          onRemoveFrontImage = detailVm::removeFrontImage,
+          onReplaceBackFromBytes = detailVm::replaceBackFromBytes,
+          onReplaceBackFromUri = detailVm::replaceBackFromUri,
+          onRemoveBackImage = detailVm::removeBackImage,
+          onReplacePdfFromUri = detailVm::replacePdfFromUri,
+          onRemovePdf = detailVm::removePdf,
+          onOpenDeleteDialog = detailVm::openDeleteDialog,
+          onDismissDeleteDialog = detailVm::dismissDeleteDialog,
+          onConfirmDelete = {
+            detailVm.confirmDelete { navController.popBackStack() }
+          },
+          onConsumeFeedbackError = detailVm::consumeFeedbackError,
+        )
+      }
     }
   }
 }

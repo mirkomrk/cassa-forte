@@ -68,6 +68,7 @@ class MainActivity : FragmentActivity() {
           sessionManager = appContainer.sessionManager,
           backupManager = appContainer.backupManager,
           walletRepository = appContainer.walletRepository,
+          documentRepository = appContainer.documentRepository,
         )
       val authViewModel: AuthViewModel = viewModel(factory = authFactory)
       val setupState by authViewModel.setupState.collectAsStateWithLifecycle()
@@ -90,6 +91,7 @@ class MainActivity : FragmentActivity() {
       LaunchedEffect(gateState, lifecycleOwner) {
         when (gateState) {
           VaultGateState.LOCKED -> {
+            appContainer.documentFileStorage.clearMemoryCache()
             VaultClipboardHelper.clearTrackedIfPresent(applicationContext)
             authViewModel.syncLockState()
           }

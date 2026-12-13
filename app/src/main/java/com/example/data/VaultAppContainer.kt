@@ -1,6 +1,10 @@
 package com.example.data
 
 import android.content.Context
+import com.example.data.documents.DocumentFileStorage
+import com.example.data.documents.DocumentRepository
+import com.example.data.documents.EncryptedDocumentFileStorage
+import com.example.data.documents.RoomDocumentRepository
 import com.example.data.icons.AndroidIconPackProvider
 import com.example.data.icons.AndroidIconStorageManager
 import com.example.data.icons.AndroidInstalledAppsProvider
@@ -76,6 +80,21 @@ class VaultAppContainer(context: Context) {
     )
   }
 
+  val documentFileStorage: DocumentFileStorage by lazy {
+    EncryptedDocumentFileStorage(
+      context = appContext,
+      sessionManager = sessionManager,
+    )
+  }
+
+  val documentRepository: DocumentRepository by lazy {
+    RoomDocumentRepository(
+      dao = database.vaultDocumentDao(),
+      sessionManager = sessionManager,
+      fileStorage = documentFileStorage,
+    )
+  }
+
   val backupManager: VaultBackupManager by lazy {
     VaultBackupManager(
       context = appContext,
@@ -83,6 +102,8 @@ class VaultAppContainer(context: Context) {
       metaStore = metaStore,
       iconStorageManager = iconStorageManager,
       walletRepository = walletRepository,
+      documentRepository = documentRepository,
+      documentFileStorage = documentFileStorage,
     )
   }
 

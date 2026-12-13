@@ -530,4 +530,114 @@
     <string name="wallet_fullscreen_hint">Mostra il codice al lettore in cassa</string>
     <string name="wallet_fullscreen_close">Chiudi</string>
     <string name="restore_meta_wallet_counts">%1$d carte Wallet (%2$d nuove • %3$d già presenti)</string>
+
+    <!-- Documenti Privati -->
+    <string name="documents_nav_label">Documenti</string>
+    <string name="cd_documents">Apri archivio Documenti privato</string>
+    <string name="documents_title">Documenti</string>
+    <string name="documents_subtitle">Archivio locale cifrato • Accesso protetto</string>
+    <string name="documents_count">%1$d documenti salvati</string>
+    <string name="doc_type_tax_code">Codice fiscale</string>
+    <string name="doc_type_health_card">Tessera sanitaria</string>
+    <string name="doc_type_identity_card">Carta d\'identità</string>
+    <string name="doc_type_driving_license">Patente di guida</string>
+    <string name="doc_type_passport">Passaporto</string>
+    <string name="doc_type_custom">Altro documento</string>
+
+    <string name="doc_auth_title">Sezione Documenti protetta</string>
+    <string name="doc_auth_subtitle_pin">Verifica la tua identità con il PIN per accedere ai documenti sensibili</string>
+    <string name="doc_auth_subtitle_pattern">Traccia la tua sequenza grafica per accedere ai documenti</string>
+    <string name="doc_auth_biometric_title">Sblocca Documenti</string>
+    <string name="doc_auth_biometric_subtitle">Conferma con l\'impronta per aprire l\'archivio Documenti</string>
+    <string name="doc_auth_use_biometric">Sblocca con impronta</string>
+
+    <string name="doc_search_placeholder">Cerca per nome, tipologia o intestatario…</string>
+    <string name="doc_filter_all">Tutti</string>
+    <string name="doc_filter_expiring">In scadenza</string>
+    <string name="doc_sort_name">A-Z</string>
+    <string name="doc_sort_expiry">Scadenza</string>
+    <string name="doc_sort_recent">Recenti</string>
+    <string name="doc_add_button">Nuovo documento</string>
+    <string name="doc_empty_title">Nessun documento salvato</string>
+    <string name="doc_empty_subtitle">Conserva in locale cifrati con AES-256-GCM carta d\'identità, passaporto, patente, codice fiscale, tessera sanitaria o PDF personali.</string>
+    <string name="doc_no_results_title">Nessun documento trovato</string>
+    <string name="doc_no_results_subtitle">Modifica i filtri o la ricerca per visualizzare i documenti.</string>
+    <string name="doc_expiring_banner_title">Attenzione alle scadenze</string>
+    <string name="doc_expiring_banner_body">%1$d documenti scaduti o in scadenza entro 60 giorni.</string>
+
+    <string name="doc_expiry_expired">Scaduto</string>
+    <string name="doc_expiry_expired_days">Scaduto da %1$d giorni</string>
+    <string name="doc_expiry_today">Scade oggi</string>
+    <string name="doc_expiry_in_days">Scade tra %1$d giorni</string>
+    <string name="doc_expiry_valid">Valido</string>
+
+    <string name="doc_add_title">Nuovo documento</string>
+    <string name="doc_edit_title">Modifica documento</string>
+    <string name="doc_type_label">Tipologia documento</string>
+    <string name="doc_custom_type_label">Specifica tipologia personalizzata *</string>
+    <string name="doc_custom_type_placeholder">es. Certificato medico, Tessera elettorale…</string>
+    <string name="doc_name_label">Nome documento *</string>
+    <string name="doc_name_placeholder">es. Carta d\'identità Mario, Passaporto…</string>
+    <string name="doc_name_error">Inserisci il nome del documento.</string>
+    <string name="doc_custom_type_error">Specifica il nome della tipologia personalizzata.</string>
+    <string name="doc_holder_label">Intestatario</string>
+    <string name="doc_holder_placeholder">Nome e cognome</string>
+    <string name="doc_number_label">Numero documento (facoltativo)</string>
+    <string name="doc_number_placeholder">es. CA12345BB</string>
+    <string name="doc_authority_label">Ente di rilascio</string>
+    <string name="doc_authority_placeholder">es. Comune di Milano, Ministero…</string>
+    <string name="doc_issue_date_label">Data di emissione</string>
+    <string name="doc_expiry_date_label">Data di scadenza (se prevista)</string>
+    <string name="doc_date_not_set">Seleziona data</string>
+    <string name="doc_date_clear">Rimuovi data</string>
+    <string name="doc_date_picker_confirm">Conferma</string>
+    <string name="doc_notes_label">Note personali</string>
+    <string name="doc_notes_placeholder">Pin tessera, dettagli rinnovo, promemoria…</string>
+
+    <string name="doc_front_section_title">Immagine fronte</string>
+    <string name="doc_back_section_title">Immagine retro</string>
+    <string name="doc_pdf_section_title">Documento PDF</string>
+    <string name="doc_action_camera">Fotocamera</string>
+    <string name="doc_action_gallery">Da memoria</string>
+    <string name="doc_action_pick_pdf">Importa PDF</string>
+    <string name="doc_action_replace">Sostituisci</string>
+    <string name="doc_action_remove">Rimuovi</string>
+    <string name="doc_pdf_attached_label">PDF allegato cifrato</string>
+    <string name="doc_image_encrypted_ready">Immagine cifrata pronta</string>
+    <string name="doc_error_image_import">Impossibile importare o cifrare l\'immagine selezionata.</string>
+    <string name="doc_error_pdf_import">File non valido o troppo grande (max 15 MB, solo PDF).</string>
+    <string name="doc_save_button">Salva documento</string>
+    <string name="doc_update_button">Aggiorna documento</string>
+
+    <string name="doc_camera_front_title">Fotografa fronte documento</string>
+    <string name="doc_camera_back_title">Fotografa retro documento</string>
+    <string name="doc_camera_subtitle">Inquadra il documento in modo nitido; la foto sarà cifrata subito senza passare dalla galleria</string>
+    <string name="doc_camera_capture">Scatta foto</string>
+    <string name="doc_camera_permission_needed">Concedi l\'accesso alla fotocamera per fotografare il documento in sicurezza.</string>
+    <string name="doc_camera_permission_denied">Permesso fotocamera negato. Puoi comunque importare immagini o PDF dalla memoria del dispositivo.</string>
+    <string name="doc_camera_unavailable">Fotocamera non disponibile su questo dispositivo.</string>
+    <string name="doc_camera_capture_error">Errore durante l\'acquisizione della foto. Riprova.</string>
+
+    <string name="doc_detail_title">Dettaglio documento</string>
+    <string name="doc_detail_not_found">Documento non trovato.</string>
+    <string name="doc_detail_copy_number">Copia numero documento</string>
+    <string name="doc_detail_copied_number">Numero documento copiato negli appunti</string>
+    <string name="doc_detail_zoom_hint">Tocca per ingrandire</string>
+    <string name="doc_detail_open_pdf">Apri PDF a schermo intero</string>
+    <string name="doc_detail_pdf_pages">%1$d pagine • %2$s</string>
+    <string name="doc_detail_pdf_single_page">1 pagina • %1$s</string>
+    <string name="doc_detail_no_attachments">Nessuna immagine o PDF allegato. Puoi aggiungerli qui sotto o da Modifica.</string>
+    <string name="doc_detail_edit_button">Modifica documento</string>
+    <string name="doc_detail_delete_button">Elimina documento</string>
+    <string name="doc_delete_dialog_title">Eliminare questo documento?</string>
+    <string name="doc_delete_dialog_body">Il documento \"%1$s\" e tutti i relativi file cifrati verranno eliminati definitivamente dal dispositivo.</string>
+    <string name="doc_viewer_close">Chiudi</string>
+    <string name="doc_viewer_zoom_reset">Ripristina zoom</string>
+    <string name="doc_viewer_pdf_page">Pagina %1$d di %2$d</string>
+    <string name="doc_viewer_pdf_error">Impossibile renderizzare questa pagina del PDF.</string>
+    <string name="doc_viewer_prev_page">Pagina precedente</string>
+    <string name="doc_viewer_next_page">Pagina successiva</string>
+
+    <string name="restore_meta_documents_counts">%1$d documenti (%2$d nuovi • %3$d già presenti)</string>
+    <string name="restore_badge_has_attachment">Con allegati</string>
 </resources>

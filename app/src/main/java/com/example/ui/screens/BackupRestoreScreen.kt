@@ -236,6 +236,13 @@ fun BackupRestoreScreen(
                   color = customColors.secondary,
                 )
               }
+              if (uiState.savedDocumentsCount > 0) {
+                Text(
+                  text = stringResource(R.string.documents_count, uiState.savedDocumentsCount),
+                  style = MaterialTheme.typography.labelMedium,
+                  color = customColors.secondary,
+                )
+              }
             }
           }
         }

@@ -5,10 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.CredentialRepository
+import com.example.data.documents.DocumentRepository
 import com.example.data.security.AuthUnlockResult
 import com.example.data.security.BackupDecryptResult
 import com.example.data.security.RestoreMergeMode
 import com.example.data.security.RestoredBackupEntry
+import com.example.data.security.RestoredDocumentEntry
 import com.example.data.security.RestoredWalletCardEntry
 import com.example.data.security.VaultAuthRepository
 import com.example.data.security.VaultBackupManager
@@ -100,6 +102,7 @@ class AuthViewModel(
   private val credentialRepository: CredentialRepository? = null,
   private val backupManager: VaultBackupManager? = null,
   private val walletRepository: WalletRepository? = null,
+  private val documentRepository: DocumentRepository? = null,
 ) : ViewModel() {
 
   private val _setupState =
@@ -120,6 +123,7 @@ class AuthViewModel(
   private var pendingRecoveryBackupUri: Uri? = null
   private var pendingRestoredEntries: List<RestoredBackupEntry>? = null
   private var pendingRestoredWalletEntries: List<RestoredWalletCardEntry>? = null
+  private var pendingRestoredDocumentEntries: List<RestoredDocumentEntry>? = null
   private var lockoutTickerJob: Job? = null
 
   init {
@@ -508,6 +512,7 @@ class AuthViewModel(
     pendingRecoveryBackupUri = null
     pendingRestoredEntries = null
     pendingRestoredWalletEntries = null
+    pendingRestoredDocumentEntries = null
     _lockState.update {
       it.copy(recoveryModal = KeyRecoveryModalState(stage = KeyRecoveryStage.MENU))
     }
@@ -517,6 +522,7 @@ class AuthViewModel(
     pendingRecoveryBackupUri = null
     pendingRestoredEntries = null
     pendingRestoredWalletEntries = null
+    pendingRestoredDocumentEntries = null
     _lockState.update { it.copy(recoveryModal = null) }
   }
 
@@ -700,6 +706,7 @@ class AuthViewModel(
         is BackupDecryptResult.Success -> {
           pendingRestoredEntries = res.entries
           pendingRestoredWalletEntries = res.walletEntries
+          pendingRestoredDocumentEntries = res.documentEntries
           _lockState.update {
             it.copy(
               recoveryModal =
@@ -739,6 +746,7 @@ class AuthViewModel(
     val modal = _lockState.value.recoveryModal ?: return
     val restored = pendingRestoredEntries ?: return
     val restoredWallet = pendingRestoredWalletEntries.orEmpty()
+    val restoredDocs = pendingRestoredDocumentEntries.orEmpty()
     if (modal.isBusy) return
     if (modal.newPinInput.length < MIN_PIN_LENGTH || modal.newPinInput != modal.confirmPinInput) {
       _lockState.update {
@@ -753,21 +761,31 @@ class AuthViewModel(
     viewModelScope.launch {
       credentialRepository?.wipeAllData()
       walletRepository?.wipeAllCards()
+      documentRepository?.wipeAllDocuments()
       authRepository.resetAllAuthAndKeys()
       val newMasterKey = authRepository.setupInitialAuth(pin = pinChars)
       sessionManager.unlockWithKey(newMasterKey)
       val manager = backupManager
       if (manager != null) {
-        manager.applyBackupRestore(restored, RestoreMergeMode.REPLACE_ALL, restoredWallet)
+        manager.applyBackupRestore(
+          restored,
+          RestoreMergeMode.REPLACE_ALL,
+          restoredWallet,
+          restoredDocs,
+        )
       } else {
         credentialRepository?.replaceAllCredentials(restored.map { it.credential })
         if (restoredWallet.isNotEmpty()) {
           walletRepository?.replaceAllCards(restoredWallet.map { it.card })
         }
+        if (restoredDocs.isNotEmpty()) {
+          documentRepository?.replaceAllDocuments(restoredDocs.map { it.document })
+        }
       }
       pendingRecoveryBackupUri = null
       pendingRestoredEntries = null
       pendingRestoredWalletEntries = null
+      pendingRestoredDocumentEntries = null
       _lockState.update { it.copy(recoveryModal = null) }
       syncLockState()
     }
@@ -780,10 +798,12 @@ class AuthViewModel(
     viewModelScope.launch {
       credentialRepository?.wipeAllData()
       walletRepository?.wipeAllCards()
+      documentRepository?.wipeAllDocuments()
       authRepository.resetAllAuthAndKeys()
       pendingRecoveryBackupUri = null
       pendingRestoredEntries = null
       pendingRestoredWalletEntries = null
+      pendingRestoredDocumentEntries = null
       _lockState.update { it.copy(recoveryModal = null) }
       sessionManager.lock()
       syncLockState()
