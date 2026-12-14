@@ -12,6 +12,10 @@ import com.example.data.icons.IconPackProvider
 import com.example.data.icons.IconStorageManager
 import com.example.data.icons.InstalledAppsProvider
 import com.example.data.local.VaultDatabase
+import com.example.data.remote.OkHttpWebDavBackupClient
+import com.example.data.remote.PrivateServerRepository
+import com.example.data.remote.RemoteBackupTransport
+import com.example.data.remote.RoomPrivateServerRepository
 import com.example.data.security.AndroidKeystoreSealProvider
 import com.example.data.security.BiometricKeyManager
 import com.example.data.security.KeySealProvider
@@ -113,6 +117,17 @@ class VaultAppContainer(context: Context) {
       credentialRepository = credentialRepository,
       sessionManager = sessionManager,
     )
+  }
+
+  val privateServerRepository: PrivateServerRepository by lazy {
+    RoomPrivateServerRepository(
+      dao = database.privateBackupServerDao(),
+      sessionManager = sessionManager,
+    )
+  }
+
+  val remoteBackupTransport: RemoteBackupTransport by lazy {
+    OkHttpWebDavBackupClient()
   }
 
   val appPreferencesRepository: AppPreferencesRepository by lazy {

@@ -7,6 +7,11 @@ import com.example.R
 import com.example.data.CredentialRepository
 import com.example.data.VaultMetaStore
 import com.example.data.documents.DocumentRepository
+import com.example.data.remote.PrivateServerRepository
+import com.example.data.remote.PrivateServerUrlValidation
+import com.example.data.remote.PrivateServerUrlValidator
+import com.example.data.remote.RemoteBackupResult
+import com.example.data.remote.RemoteBackupTransport
 import com.example.data.security.BackupDecryptResult
 import com.example.data.security.BackupDocumentPreviewItem
 import com.example.data.security.BackupOperationResult
@@ -24,6 +29,9 @@ import com.example.data.security.RestoredWalletCardEntry
 import com.example.data.security.VaultBackupManager
 import com.example.data.security.VaultCsvExportManager
 import com.example.data.wallet.WalletRepository
+import com.example.model.PrivateBackupServer
+import com.example.model.PrivateServerType
+import com.example.model.RemoteBackupFileItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -105,6 +113,36 @@ private data class CsvModalTransient(
   val completedCount: Int? = null,
 )
 
+enum class ServerTestStatus {
+  IDLE,
+  TESTING,
+  SUCCESS,
+  ERROR,
+}
+
+data class PrivateServerEditorState(
+  val id: String? = null,
+  val name: String = "",
+  val type: PrivateServerType = PrivateServerType.NEXTCLOUD,
+  val serverUrl: String = "",
+  val username: String = "",
+  val password: String = "",
+  val remoteFolder: String = "CassaForte",
+  val isCleartextLanNotice: Boolean = false,
+  val isSaving: Boolean = false,
+  val testStatus: ServerTestStatus = ServerTestStatus.IDLE,
+  val testMessageRes: Int? = null,
+  val errorRes: Int? = null,
+)
+
+data class RemoteBackupListModalState(
+  val server: PrivateBackupServer,
+  val isLoading: Boolean = true,
+  val files: List<RemoteBackupFileItem> = emptyList(),
+  val errorRes: Int? = null,
+  val downloadingFileName: String? = null,
+)
+
 private data class BackupTransientState(
   val periodicReminderEnabled: Boolean = false,
   val dialogMode: BackupDialogMode = BackupDialogMode.NONE,
@@ -117,6 +155,11 @@ private data class BackupTransientState(
   val snackbarCountArg: Int? = null,
   val restorePreview: RestorePreviewUiState? = null,
   val csvImportModal: CsvImportModalState? = null,
+  val serverEditorModal: PrivateServerEditorState? = null,
+  val remoteFilesModal: RemoteBackupListModalState? = null,
+  val deleteServerConfirm: PrivateBackupServer? = null,
+  val activeServerIdBusy: String? = null,
+  val isExportingToServer: Boolean = false,
 )
 
 data class BackupUiState(
@@ -136,6 +179,12 @@ data class BackupUiState(
   val csvModal: CsvExportModalState? = null,
   val restorePreview: RestorePreviewUiState? = null,
   val csvImportModal: CsvImportModalState? = null,
+  val privateServers: List<PrivateBackupServer> = emptyList(),
+  val serverEditorModal: PrivateServerEditorState? = null,
+  val remoteFilesModal: RemoteBackupListModalState? = null,
+  val deleteServerConfirm: PrivateBackupServer? = null,
+  val activeServerIdBusy: String? = null,
+  val isExportingToServer: Boolean = false,
 )
 
 class BackupViewModel(
@@ -145,6 +194,9 @@ class BackupViewModel(
   private val metaStore: VaultMetaStore? = null,
   private val walletRepository: WalletRepository? = null,
   private val documentRepository: DocumentRepository? = null,
+  private val privateServerRepository: PrivateServerRepository? = null,
+  private val remoteBackupTransport: RemoteBackupTransport? = null,
+  private val clock: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel() {
 
   private val transient =
@@ -155,6 +207,8 @@ class BackupViewModel(
     )
   private val csvTransient = MutableStateFlow(CsvModalTransient())
   private var pendingUri: Uri? = null
+  private var pendingUploadServerId: String? = null
+  private var pendingRestoreBytes: ByteArray? = null
   private var pendingConfirmedCsvLaunch: Boolean = false
   private var pendingRestoreEntries: List<RestoredBackupEntry> = emptyList()
   private var pendingRestoreWalletEntries: List<RestoredWalletCardEntry> = emptyList()
@@ -175,7 +229,8 @@ class BackupViewModel(
       backupManager.lastBackupTimestamp,
       transient,
       csvTransient,
-    ) { (creds, walletCards, docsCount), lastTs, t, csv ->
+      privateServerRepository?.servers ?: flowOf(emptyList()),
+    ) { (creds, walletCards, docsCount), lastTs, t, csv, servers ->
       val sortedCreds = creds.sortedBy { it.serviceName.lowercase() }
       val formattedTs =
         if (lastTs > 0L) {
@@ -226,6 +281,12 @@ class BackupViewModel(
         csvModal = csvModalState,
         restorePreview = t.restorePreview,
         csvImportModal = t.csvImportModal,
+        privateServers = servers,
+        serverEditorModal = t.serverEditorModal,
+        remoteFilesModal = t.remoteFilesModal,
+        deleteServerConfirm = t.deleteServerConfirm,
+        activeServerIdBusy = t.activeServerIdBusy,
+        isExportingToServer = t.isExportingToServer,
       )
     }.stateIn(
       scope = viewModelScope,
@@ -250,6 +311,8 @@ class BackupViewModel(
       return
     }
     pendingUri = uri
+    pendingUploadServerId = null
+    pendingRestoreBytes = null
     transient.update {
       it.copy(
         dialogMode = BackupDialogMode.EXPORT_PASSPHRASE,
@@ -257,12 +320,15 @@ class BackupViewModel(
         confirmPassphrase = "",
         dialogErrorRes = null,
         restorePreview = null,
+        isExportingToServer = false,
       )
     }
   }
 
   fun onRestoreUriSelected(uri: Uri) {
     pendingUri = uri
+    pendingUploadServerId = null
+    pendingRestoreBytes = null
     pendingRestoreEntries = emptyList()
     pendingRestoreWalletEntries = emptyList()
     pendingRestoreDocumentEntries = emptyList()
@@ -274,6 +340,7 @@ class BackupViewModel(
         replaceExisting = false,
         dialogErrorRes = null,
         restorePreview = null,
+        isExportingToServer = false,
       )
     }
   }
@@ -292,6 +359,8 @@ class BackupViewModel(
 
   fun dismissDialog() {
     pendingUri = null
+    pendingUploadServerId = null
+    pendingRestoreBytes = null
     pendingRestoreEntries = emptyList()
     pendingRestoreWalletEntries = emptyList()
     pendingRestoreDocumentEntries = emptyList()
@@ -303,19 +372,23 @@ class BackupViewModel(
         dialogErrorRes = null,
         isBusy = false,
         restorePreview = null,
+        isExportingToServer = false,
       )
     }
   }
 
   fun submitDialog() {
     val current = transient.value
-    val targetUri = pendingUri ?: return
     if (current.isBusy) return
 
     when (current.dialogMode) {
       BackupDialogMode.NONE,
       BackupDialogMode.RESTORE_PREVIEW -> Unit
       BackupDialogMode.EXPORT_PASSPHRASE -> {
+        val targetServerId = pendingUploadServerId
+        val targetUri = pendingUri
+        if (targetServerId == null && targetUri == null) return
+
         if (current.passphrase.length < VaultBackupManager.MIN_PASSPHRASE_LENGTH) {
           transient.update { it.copy(dialogErrorRes = R.string.backup_password_too_short) }
           return
@@ -329,41 +402,49 @@ class BackupViewModel(
           it.copy(isBusy = true, passphrase = "", confirmPassphrase = "", dialogErrorRes = null)
         }
         viewModelScope.launch {
-          when (val res = backupManager.exportBackupToUri(targetUri, chars)) {
-            is BackupOperationResult.Success -> {
-              pendingUri = null
-              transient.update {
-                it.copy(
-                  dialogMode = BackupDialogMode.NONE,
-                  isBusy = false,
-                  snackbarMessageRes = R.string.backup_export_success,
-                  snackbarCountArg = res.count,
-                )
+          if (targetServerId != null) {
+            submitCreateAndUploadToServer(targetServerId, chars)
+          } else if (targetUri != null) {
+            when (val res = backupManager.exportBackupToUri(targetUri, chars)) {
+              is BackupOperationResult.Success -> {
+                pendingUri = null
+                transient.update {
+                  it.copy(
+                    dialogMode = BackupDialogMode.NONE,
+                    isBusy = false,
+                    snackbarMessageRes = R.string.backup_export_success,
+                    snackbarCountArg = res.count,
+                  )
+                }
               }
-            }
-            BackupOperationResult.EmptyVault -> {
-              pendingUri = null
-              transient.update {
-                it.copy(
-                  dialogMode = BackupDialogMode.NONE,
-                  isBusy = false,
-                  snackbarMessageRes = R.string.backup_error_empty,
-                  snackbarCountArg = null,
-                )
+              BackupOperationResult.EmptyVault -> {
+                pendingUri = null
+                transient.update {
+                  it.copy(
+                    dialogMode = BackupDialogMode.NONE,
+                    isBusy = false,
+                    snackbarMessageRes = R.string.backup_error_empty,
+                    snackbarCountArg = null,
+                  )
+                }
               }
-            }
-            BackupOperationResult.IoFailure,
-            BackupOperationResult.InvalidFormat,
-            BackupOperationResult.IntegrityCheckFailed,
-            BackupOperationResult.WrongPasswordOrCorrupted -> {
-              transient.update {
-                it.copy(isBusy = false, dialogErrorRes = R.string.backup_error_io)
+              BackupOperationResult.IoFailure,
+              BackupOperationResult.InvalidFormat,
+              BackupOperationResult.IntegrityCheckFailed,
+              BackupOperationResult.WrongPasswordOrCorrupted -> {
+                transient.update {
+                  it.copy(isBusy = false, dialogErrorRes = R.string.backup_error_io)
+                }
               }
             }
           }
         }
       }
       BackupDialogMode.RESTORE_PASSPHRASE -> {
+        val restoreBytes = pendingRestoreBytes
+        val targetUri = pendingUri
+        if (restoreBytes == null && targetUri == null) return
+
         if (current.passphrase.isBlank()) {
           transient.update { it.copy(dialogErrorRes = R.string.backup_error_wrong_password) }
           return
@@ -373,7 +454,13 @@ class BackupViewModel(
           it.copy(isBusy = true, passphrase = "", confirmPassphrase = "", dialogErrorRes = null)
         }
         viewModelScope.launch {
-          when (val decrypted = backupManager.decryptBackupFromUri(targetUri, chars)) {
+          val decrypted =
+            if (restoreBytes != null) {
+              backupManager.decryptBackupBytes(restoreBytes, chars)
+            } else {
+              backupManager.decryptBackupFromUri(requireNotNull(targetUri), chars)
+            }
+          when (decrypted) {
             is BackupDecryptResult.Success -> {
               showRestorePreviewFromDecrypted(decrypted)
             }
@@ -460,6 +547,8 @@ class BackupViewModel(
       ) {
         is BackupOperationResult.Success -> {
           pendingUri = null
+          pendingUploadServerId = null
+          pendingRestoreBytes = null
           pendingRestoreEntries = emptyList()
           pendingRestoreWalletEntries = emptyList()
           pendingRestoreDocumentEntries = emptyList()
@@ -762,6 +851,536 @@ class BackupViewModel(
   fun dismissCsvImportModal() {
     transient.update { it.copy(csvImportModal = null) }
   }
+
+  // ---- Private Server (Nextcloud / WebDAV) Backup & Restore Flows ----
+
+  fun openAddServerModal() {
+    transient.update {
+      it.copy(serverEditorModal = PrivateServerEditorState())
+    }
+  }
+
+  fun openEditServerModal(server: PrivateBackupServer) {
+    val validation = PrivateServerUrlValidator.validateAndNormalize(server.serverUrl)
+    val lanNotice = (validation as? PrivateServerUrlValidation.Valid)?.isCleartextLan == true
+    transient.update {
+      it.copy(
+        serverEditorModal =
+          PrivateServerEditorState(
+            id = server.id,
+            name = server.name,
+            type = server.type,
+            serverUrl = server.serverUrl,
+            username = server.username,
+            password = server.password,
+            remoteFolder = server.remoteFolder,
+            isCleartextLanNotice = lanNotice,
+          )
+      )
+    }
+  }
+
+  fun dismissServerEditorModal() {
+    transient.update { it.copy(serverEditorModal = null) }
+  }
+
+  fun onServerNameChange(value: String) {
+    transient.update { state ->
+      state.copy(
+        serverEditorModal = state.serverEditorModal?.copy(name = value, errorRes = null)
+      )
+    }
+  }
+
+  fun onServerTypeSelected(type: PrivateServerType) {
+    transient.update { state ->
+      state.copy(
+        serverEditorModal =
+          state.serverEditorModal?.copy(
+            type = type,
+            errorRes = null,
+            testStatus = ServerTestStatus.IDLE,
+            testMessageRes = null,
+          )
+      )
+    }
+  }
+
+  fun onServerUrlChange(value: String) {
+    val validation = PrivateServerUrlValidator.validateAndNormalize(value)
+    val lanNotice = (validation as? PrivateServerUrlValidation.Valid)?.isCleartextLan == true
+    transient.update { state ->
+      state.copy(
+        serverEditorModal =
+          state.serverEditorModal?.copy(
+            serverUrl = value,
+            isCleartextLanNotice = lanNotice,
+            errorRes = null,
+            testStatus = ServerTestStatus.IDLE,
+            testMessageRes = null,
+          )
+      )
+    }
+  }
+
+  fun onServerUsernameChange(value: String) {
+    transient.update { state ->
+      state.copy(
+        serverEditorModal =
+          state.serverEditorModal?.copy(
+            username = value,
+            errorRes = null,
+            testStatus = ServerTestStatus.IDLE,
+            testMessageRes = null,
+          )
+      )
+    }
+  }
+
+  fun onServerPasswordChange(value: String) {
+    transient.update { state ->
+      state.copy(
+        serverEditorModal =
+          state.serverEditorModal?.copy(
+            password = value,
+            errorRes = null,
+            testStatus = ServerTestStatus.IDLE,
+            testMessageRes = null,
+          )
+      )
+    }
+  }
+
+  fun onServerFolderChange(value: String) {
+    transient.update { state ->
+      state.copy(
+        serverEditorModal =
+          state.serverEditorModal?.copy(
+            remoteFolder = value,
+            errorRes = null,
+            testStatus = ServerTestStatus.IDLE,
+            testMessageRes = null,
+          )
+      )
+    }
+  }
+
+  fun testServerEditorConnection() {
+    val editor = transient.value.serverEditorModal ?: return
+    val transport = remoteBackupTransport ?: return
+    if (editor.isSaving || editor.testStatus == ServerTestStatus.TESTING) return
+
+    val (draft, errorRes) = validateServerEditorDraft(editor, requireName = false)
+    if (draft == null) {
+      transient.update { state ->
+        state.copy(
+          serverEditorModal =
+            state.serverEditorModal?.copy(
+              errorRes = errorRes,
+              testStatus = ServerTestStatus.ERROR,
+              testMessageRes = errorRes,
+            )
+        )
+      }
+      return
+    }
+
+    transient.update { state ->
+      state.copy(
+        serverEditorModal =
+          state.serverEditorModal?.copy(
+            testStatus = ServerTestStatus.TESTING,
+            testMessageRes = null,
+            errorRes = null,
+          )
+      )
+    }
+    viewModelScope.launch {
+      when (val res = transport.testConnection(draft)) {
+        is RemoteBackupResult.Success -> {
+          transient.update { state ->
+            state.copy(
+              serverEditorModal =
+                state.serverEditorModal?.copy(
+                  testStatus = ServerTestStatus.SUCCESS,
+                  testMessageRes = R.string.server_test_success,
+                )
+            )
+          }
+        }
+        else -> {
+          val errRes = mapRemoteErrorToStringRes(res)
+          transient.update { state ->
+            state.copy(
+              serverEditorModal =
+                state.serverEditorModal?.copy(
+                  testStatus = ServerTestStatus.ERROR,
+                  testMessageRes = errRes,
+                )
+            )
+          }
+        }
+      }
+    }
+  }
+
+  fun saveServerEditor() {
+    val editor = transient.value.serverEditorModal ?: return
+    val repo = privateServerRepository ?: return
+    if (editor.isSaving) return
+
+    val (draft, errorRes) = validateServerEditorDraft(editor, requireName = true)
+    if (draft == null) {
+      transient.update { state ->
+        state.copy(serverEditorModal = state.serverEditorModal?.copy(errorRes = errorRes))
+      }
+      return
+    }
+
+    transient.update { state ->
+      state.copy(serverEditorModal = state.serverEditorModal?.copy(isSaving = true, errorRes = null))
+    }
+    viewModelScope.launch {
+      repo.saveServer(draft)
+      transient.update {
+        it.copy(
+          serverEditorModal = null,
+          snackbarMessageRes = R.string.server_saved_snackbar,
+          snackbarCountArg = null,
+        )
+      }
+    }
+  }
+
+  fun requestDeleteServer(server: PrivateBackupServer) {
+    transient.update { it.copy(deleteServerConfirm = server) }
+  }
+
+  fun dismissDeleteServer() {
+    transient.update { it.copy(deleteServerConfirm = null) }
+  }
+
+  fun confirmDeleteServer() {
+    val target = transient.value.deleteServerConfirm ?: return
+    val repo = privateServerRepository ?: return
+    transient.update { it.copy(deleteServerConfirm = null) }
+    viewModelScope.launch {
+      repo.deleteServer(target.id)
+      transient.update {
+        it.copy(snackbarMessageRes = R.string.server_deleted_snackbar, snackbarCountArg = null)
+      }
+    }
+  }
+
+  fun startCreateAndUploadToServer(serverId: String) {
+    if (
+      uiState.value.savedCredentialsCount == 0 &&
+        uiState.value.savedWalletCardsCount == 0 &&
+        uiState.value.savedDocumentsCount == 0
+    ) {
+      transient.update {
+        it.copy(snackbarMessageRes = R.string.backup_error_empty, snackbarCountArg = null)
+      }
+      return
+    }
+    pendingUploadServerId = serverId
+    pendingUri = null
+    pendingRestoreBytes = null
+    transient.update {
+      it.copy(
+        dialogMode = BackupDialogMode.EXPORT_PASSPHRASE,
+        passphrase = "",
+        confirmPassphrase = "",
+        dialogErrorRes = null,
+        restorePreview = null,
+        isExportingToServer = true,
+      )
+    }
+  }
+
+  private suspend fun submitCreateAndUploadToServer(serverId: String, passphrase: CharArray) {
+    val repo = privateServerRepository
+    val transport = remoteBackupTransport
+    val server = repo?.getServer(serverId)
+    if (repo == null || transport == null || server == null) {
+      com.example.data.security.VaultCryptoEngine.wipe(passphrase)
+      transient.update {
+        it.copy(isBusy = false, dialogErrorRes = R.string.server_error_http_generic)
+      }
+      return
+    }
+
+    val (buildResult, encryptedBytes) = backupManager.createVaultBackupBytes(passphrase)
+    if (buildResult == BackupOperationResult.EmptyVault || encryptedBytes == null) {
+      pendingUploadServerId = null
+      transient.update {
+        it.copy(
+          dialogMode = BackupDialogMode.NONE,
+          isBusy = false,
+          isExportingToServer = false,
+          snackbarMessageRes = R.string.backup_error_empty,
+          snackbarCountArg = null,
+        )
+      }
+      return
+    }
+
+    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(clock()))
+    val fileName = "cassaforte_backup_$stamp.vault"
+    when (val uploadRes = transport.uploadBackup(server, fileName, encryptedBytes)) {
+      is RemoteBackupResult.Success -> {
+        val now = clock()
+        backupManager.markBackupExportedNow()
+        repo.markUploadSuccess(server.id, uploadRes.data, now)
+        pendingUploadServerId = null
+        val itemCount = (buildResult as? BackupOperationResult.Success)?.count ?: 0
+        transient.update {
+          it.copy(
+            dialogMode = BackupDialogMode.NONE,
+            isBusy = false,
+            isExportingToServer = false,
+            snackbarMessageRes = R.string.server_upload_success,
+            snackbarCountArg = itemCount,
+          )
+        }
+      }
+      else -> {
+        transient.update {
+          it.copy(
+            isBusy = false,
+            dialogErrorRes = mapRemoteErrorToStringRes(uploadRes),
+          )
+        }
+      }
+    }
+  }
+
+  fun onExistingVaultFilePickedForServer(serverId: String, uri: Uri) {
+    val repo = privateServerRepository ?: return
+    val transport = remoteBackupTransport ?: return
+    if (transient.value.activeServerIdBusy != null) return
+
+    transient.update { it.copy(activeServerIdBusy = serverId) }
+    viewModelScope.launch {
+      val server = repo.getServer(serverId)
+      if (server == null) {
+        transient.update {
+          it.copy(
+            activeServerIdBusy = null,
+            snackbarMessageRes = R.string.server_error_http_generic,
+            snackbarCountArg = null,
+          )
+        }
+        return@launch
+      }
+
+      val bytes = backupManager.readAndValidateBackupUriBytes(uri)
+      if (bytes == null) {
+        transient.update {
+          it.copy(
+            activeServerIdBusy = null,
+            snackbarMessageRes = R.string.server_error_invalid_vault_file,
+            snackbarCountArg = null,
+          )
+        }
+        return@launch
+      }
+
+      val displayName = backupManager.readUriDisplayName(uri)
+      val fallbackStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(clock()))
+      val fileName =
+        PrivateServerUrlValidator.sanitizeVaultFileName(
+          displayName?.takeIf { it.isNotBlank() } ?: "cassaforte_backup_$fallbackStamp.vault"
+        )
+
+      when (val res = transport.uploadBackup(server, fileName, bytes)) {
+        is RemoteBackupResult.Success -> {
+          repo.markUploadSuccess(server.id, res.data, clock())
+          transient.update {
+            it.copy(
+              activeServerIdBusy = null,
+              snackbarMessageRes = R.string.server_upload_existing_success,
+              snackbarCountArg = null,
+            )
+          }
+        }
+        else -> {
+          transient.update {
+            it.copy(
+              activeServerIdBusy = null,
+              snackbarMessageRes = mapRemoteErrorToStringRes(res),
+              snackbarCountArg = null,
+            )
+          }
+        }
+      }
+    }
+  }
+
+  fun openRemoteServerBackups(server: PrivateBackupServer) {
+    transient.update {
+      it.copy(
+        remoteFilesModal =
+          RemoteBackupListModalState(
+            server = server,
+            isLoading = true,
+          )
+      )
+    }
+    fetchRemoteServerBackups(server)
+  }
+
+  fun refreshRemoteServerBackups() {
+    val server = transient.value.remoteFilesModal?.server ?: return
+    transient.update { state ->
+      state.copy(
+        remoteFilesModal =
+          state.remoteFilesModal?.copy(isLoading = true, errorRes = null)
+      )
+    }
+    fetchRemoteServerBackups(server)
+  }
+
+  private fun fetchRemoteServerBackups(server: PrivateBackupServer) {
+    val transport = remoteBackupTransport ?: return
+    viewModelScope.launch {
+      when (val res = transport.listRemoteBackups(server)) {
+        is RemoteBackupResult.Success -> {
+          transient.update { state ->
+            state.copy(
+              remoteFilesModal =
+                state.remoteFilesModal?.copy(
+                  isLoading = false,
+                  files = res.data,
+                  errorRes = null,
+                )
+            )
+          }
+        }
+        else -> {
+          transient.update { state ->
+            state.copy(
+              remoteFilesModal =
+                state.remoteFilesModal?.copy(
+                  isLoading = false,
+                  errorRes = mapRemoteErrorToStringRes(res),
+                )
+            )
+          }
+        }
+      }
+    }
+  }
+
+  fun dismissRemoteServerBackups() {
+    transient.update { it.copy(remoteFilesModal = null) }
+  }
+
+  fun selectRemoteBackupForRestore(fileName: String) {
+    val modal = transient.value.remoteFilesModal ?: return
+    val transport = remoteBackupTransport ?: return
+    if (modal.downloadingFileName != null) return
+
+    transient.update { state ->
+      state.copy(
+        remoteFilesModal =
+          state.remoteFilesModal?.copy(downloadingFileName = fileName, errorRes = null)
+      )
+    }
+    viewModelScope.launch {
+      when (val res = transport.downloadBackup(modal.server, fileName)) {
+        is RemoteBackupResult.Success -> {
+          if (!backupManager.isValidBackupEnvelopeBytes(res.data)) {
+            transient.update { state ->
+              state.copy(
+                remoteFilesModal =
+                  state.remoteFilesModal?.copy(
+                    downloadingFileName = null,
+                    errorRes = R.string.backup_error_invalid_format,
+                  )
+              )
+            }
+            return@launch
+          }
+          pendingUri = null
+          pendingUploadServerId = null
+          pendingRestoreBytes = res.data
+          pendingRestoreEntries = emptyList()
+          pendingRestoreWalletEntries = emptyList()
+          pendingRestoreDocumentEntries = emptyList()
+          transient.update { state ->
+            state.copy(
+              remoteFilesModal = null,
+              dialogMode = BackupDialogMode.RESTORE_PASSPHRASE,
+              passphrase = "",
+              confirmPassphrase = "",
+              replaceExisting = false,
+              dialogErrorRes = null,
+              restorePreview = null,
+              isExportingToServer = false,
+            )
+          }
+        }
+        else -> {
+          transient.update { state ->
+            state.copy(
+              remoteFilesModal =
+                state.remoteFilesModal?.copy(
+                  downloadingFileName = null,
+                  errorRes = mapRemoteErrorToStringRes(res),
+                )
+            )
+          }
+        }
+      }
+    }
+  }
+
+  private fun validateServerEditorDraft(
+    editor: PrivateServerEditorState,
+    requireName: Boolean,
+  ): Pair<PrivateBackupServer?, Int?> {
+    if (requireName && editor.name.trim().isEmpty()) {
+      return null to R.string.server_error_name_empty
+    }
+    val validUrl =
+      when (val urlCheck = PrivateServerUrlValidator.validateAndNormalize(editor.serverUrl)) {
+        is PrivateServerUrlValidation.Valid -> urlCheck
+        PrivateServerUrlValidation.Empty -> return null to R.string.server_error_url_empty
+        PrivateServerUrlValidation.InvalidFormat -> return null to R.string.server_error_url_invalid
+        PrivateServerUrlValidation.EmbeddedCredentialsNotAllowed ->
+          return null to R.string.server_error_url_credentials
+        PrivateServerUrlValidation.PublicHttpNotAllowed ->
+          return null to R.string.server_error_public_http
+      }
+    if (editor.type == PrivateServerType.NEXTCLOUD && editor.username.trim().isEmpty()) {
+      return null to R.string.server_error_nextcloud_username
+    }
+    val server =
+      PrivateBackupServer(
+        id = editor.id.orEmpty(),
+        name = editor.name.trim().ifBlank { editor.type.displayName },
+        type = editor.type,
+        serverUrl = validUrl.normalizedBaseUrl,
+        username = editor.username.trim(),
+        password = editor.password,
+        remoteFolder = PrivateServerUrlValidator.sanitizeRemoteFolder(editor.remoteFolder),
+      )
+    return server to null
+  }
+
+  private fun mapRemoteErrorToStringRes(res: RemoteBackupResult<*>): Int =
+    when (res) {
+      is RemoteBackupResult.AuthFailed -> R.string.server_error_auth
+      is RemoteBackupResult.NotFound -> R.string.server_error_not_found
+      RemoteBackupResult.TlsError -> R.string.server_error_tls
+      RemoteBackupResult.RedirectBlocked -> R.string.server_error_redirect
+      RemoteBackupResult.SizeExceeded -> R.string.server_error_size
+      RemoteBackupResult.NetworkError -> R.string.server_error_network
+      RemoteBackupResult.InvalidConfiguration -> R.string.server_error_url_invalid
+      is RemoteBackupResult.HttpError -> R.string.server_error_http_generic
+      is RemoteBackupResult.Success -> R.string.server_test_success
+    }
 
   fun consumeSnackbar() {
     transient.update { it.copy(snackbarMessageRes = null, snackbarCountArg = null) }

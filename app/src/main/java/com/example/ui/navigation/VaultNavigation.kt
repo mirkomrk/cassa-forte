@@ -115,6 +115,8 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
       documentRepository = appContainer.documentRepository,
       documentFileStorage = appContainer.documentFileStorage,
       appContext = appContext,
+      privateServerRepository = appContainer.privateServerRepository,
+      remoteBackupTransport = appContainer.remoteBackupTransport,
     )
 
   NavHost(
@@ -398,6 +400,26 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onDismissCsvImportModal = viewModel::dismissCsvImportModal,
         onConsumeSnackbar = viewModel::consumeSnackbar,
         onBack = { navController.popBackStack() },
+        onOpenAddServer = viewModel::openAddServerModal,
+        onOpenEditServer = viewModel::openEditServerModal,
+        onDismissServerEditor = viewModel::dismissServerEditorModal,
+        onServerNameChange = viewModel::onServerNameChange,
+        onServerTypeSelected = viewModel::onServerTypeSelected,
+        onServerUrlChange = viewModel::onServerUrlChange,
+        onServerUsernameChange = viewModel::onServerUsernameChange,
+        onServerPasswordChange = viewModel::onServerPasswordChange,
+        onServerFolderChange = viewModel::onServerFolderChange,
+        onTestServerConnection = viewModel::testServerEditorConnection,
+        onSaveServer = viewModel::saveServerEditor,
+        onRequestDeleteServer = viewModel::requestDeleteServer,
+        onDismissDeleteServer = viewModel::dismissDeleteServer,
+        onConfirmDeleteServer = viewModel::confirmDeleteServer,
+        onStartCreateAndUploadToServer = viewModel::startCreateAndUploadToServer,
+        onExistingVaultFilePickedForServer = viewModel::onExistingVaultFilePickedForServer,
+        onOpenRemoteServerBackups = viewModel::openRemoteServerBackups,
+        onRefreshRemoteServerBackups = viewModel::refreshRemoteServerBackups,
+        onSelectRemoteBackupForRestore = viewModel::selectRemoteBackupForRestore,
+        onDismissRemoteServerBackups = viewModel::dismissRemoteServerBackups,
       )
     }
 

@@ -17,6 +17,8 @@ import com.example.data.icons.IconPackProvider
 import com.example.data.icons.IconStorageManager
 import com.example.data.icons.InstalledAppInfo
 import com.example.data.icons.InstalledAppsProvider
+import com.example.data.remote.PrivateServerRepository
+import com.example.data.remote.RemoteBackupTransport
 import com.example.data.security.AuthUnlockResult
 import com.example.data.security.VaultAuthRepository
 import com.example.data.security.VaultCryptoEngine
@@ -723,6 +725,8 @@ class VaultViewModelFactory(
   private val documentFileStorage: DocumentFileStorage? = null,
   private val documentId: String? = null,
   private val appContext: Context? = null,
+  private val privateServerRepository: PrivateServerRepository? = null,
+  private val remoteBackupTransport: RemoteBackupTransport? = null,
 ) : ViewModelProvider.Factory {
   @Suppress("UNCHECKED_CAST")
   override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -768,6 +772,8 @@ class VaultViewModelFactory(
           metaStore = metaStore,
           walletRepository = walletRepository,
           documentRepository = documentRepository,
+          privateServerRepository = privateServerRepository,
+          remoteBackupTransport = remoteBackupTransport,
         ) as T
       modelClass.isAssignableFrom(UpdatesViewModel::class.java) ->
         UpdatesViewModel(

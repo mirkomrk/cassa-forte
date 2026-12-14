@@ -66,11 +66,17 @@ Accessibile dal **pulsante circolare centrale** nella barra inferiore della sche
   - Ricerca per nome, tipologia, intestatario, ente o numero; filtri per tipologia o scadenza; evidenziazione in-app delle **scadenze prossime** (entro 60 giorni) o scadute, senza mostrare dati sensibili nelle notifiche di sistema.
 - **Archiviazione cifrata locale:** metadati cifrati in Room (`vault_documents`) e file binari cifrati **AES-256-GCM** (`.enc`) nella directory privata `filesDir/vault_documents_enc`, esclusi dai backup cloud/dispositivo non cifrati (`android:allowBackup="false"`).
 
-### 4. Navigazione, Temi, Aggiornamenti e Backup
-- **Barra inferiore a tre azioni:** **Wallet** a sinistra, pulsante centrale prominente **Documenti**, pulsante circolare **`+`** (Nuove credenziali) a destra.
+### 4. Navigazione, Temi, Aggiornamenti, Backup e Server Privati
+- **Barra inferiore omogenea a tre azioni:** pulsante circolare **Wallet** (solo icona portafoglio) a sinistra, pulsante circolare centrale prominente **Documenti**, pulsante circolare **`+`** (Nuove credenziali) a destra. L'accesso a **Backup e Ripristino** è disponibile direttamente dalla barra superiore accanto alle Impostazioni.
 - **Temi personalizzati salvabili (`Salva tema`):** personalizzazione di tutti i 10 slot colore separata per modalità **Chiaro / Scuro / Sistema**, con salvataggio per nome, applicazione, modifica, duplicazione ed eliminazione con conferma.
 - **Ricerca aggiornamenti in-app (`Impostazioni → Aggiornamenti`):** interrogazione manuale delle **GitHub Releases API** (`https://api.github.com/repos/{owner}/{repo}/releases`), confronto strutturato tra versioni stabili e beta, lettura changelog e apertura del download diretto dell'asset `.apk` nel browser di sistema (con installazione confermata dall'utente tramite Android).
 - **Backup cifrati `.vault` (v4) e Import/Export CSV (SAF):** i backup `.vault` proteggono con password dedicata (PBKDF2-HMAC-SHA256 + AES-256-GCM) credenziali, icone, carte Wallet (con loghi) e documenti (con immagini fronte/retro e PDF cifrati), mantenendo la retrocompatibilità con i backup precedenti v1/v2/v3. L'esportazione CSV riguarda le credenziali ed è protetta da avviso esplicito prima del salvataggio in chiaro.
+- **Backup e Ripristino su Server Privato (Nextcloud / ownCloud / WebDAV locale):**
+  - Configurazione e salvataggio di più server privati (**Nextcloud / ownCloud** oppure **WebDAV / NAS locale** come CasaOS, Synology, TrueNAS) con credenziali cifrate localmente in AES-256-GCM nel database Room (`private_backup_servers`, migrazione v6).
+  - **Test connessione** diretto (`PROPFIND`) e creazione automatica della cartella remota (`MKCOL`).
+  - Invio su server sia di un **nuovo backup cifrato `.vault`** generato al momento, sia di una **copia di un file `.vault` già salvato** sul dispositivo (validato prima dell'invio).
+  - **Sfoglia e ripristina da server:** elenco dei file `.vault` remoti, download controllato ed esecuzione del flusso completo di verifica passphrase e anteprima prima dell'importazione.
+  - **Sicurezza di rete:** `HTTPS` obbligatorio per domini pubblici, `HTTP` consentito esclusivamente per host locali/LAN/VPN privati (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, `100.64.x.x`, `.local`, `.lan`), supporto certificati CA utente per homelab (`network_security_config.xml`), blocco dei reindirizzamenti HTTP e parser XML protetto contro entità esterne.
 
 ---
 
@@ -95,7 +101,7 @@ Il workflow `.github/workflows/android-release.yml` esegue automaticamente i tes
 3. **Crea e invia il tag (oppure avvia manualmente da *Actions → Run workflow*):**
    ```bash
    git add .
-   git commit -m "Update Cassa Forte docs and Documenti vault"
+   git commit -m "Update Cassa Forte docs and Nextcloud/WebDAV server backup"
    git push origin main
    git tag -a v1.0.0-beta -m "Cassa Forte v1.0.0 Beta"
    git push origin v1.0.0-beta
@@ -136,7 +142,7 @@ Output generati:
 
 - **`android.permission.USE_BIOMETRIC`**: sblocco locale del vault e della sezione Documenti tramite sensore biometrico di sistema.
 - **`android.permission.CAMERA`**: richiesto a runtime **solo** quando l'utente sceglie di scansionare un codice a barre / QR Code nel **Wallet** o di fotografare fronte/retro in **Documenti**. Tutte le immagini vengono acquisite ed elaborate localmente sul dispositivo senza salvataggio nella galleria pubblica né invio in rete.
-- **`android.permission.INTERNET`**: utilizzato **esclusivamente** quando l'utente avvia manualmente il controllo aggiornamenti in *Impostazioni → Aggiornamenti* per interrogare l'API pubblica GitHub Releases. Nessuna credenziale, carta o documento lascia mai il dispositivo.
+- **`android.permission.INTERNET`**: utilizzato **esclusivamente** su azione esplicita dell'utente in due casi: quando avvia manualmente il controllo aggiornamenti in *Impostazioni → Aggiornamenti* (API pubblica GitHub Releases) e quando testa, invia o ripristina un backup `.vault` cifrato verso un server privato **Nextcloud / WebDAV** configurato dall'utente stesso. Nessuna telemetria né invio automatico in background verso server esterni.
 - **`<queries>` mirate**: visibilità limitata a launcher e pacchetti icone compatibili per scegliere icone personalizzate locali (senza `QUERY_ALL_PACKAGES` né permessi di archiviazione `READ_EXTERNAL_STORAGE` / `READ_MEDIA_IMAGES`).
 - **`android:allowBackup="false"`** (+ `backup_rules.xml` / `data_extraction_rules.xml`): backup cloud e trasferimenti automatici non cifrati di Android disabilitati per database, preferenze e file allegati.
 
@@ -145,6 +151,6 @@ Output generati:
 ## Documentazione aggiuntiva nel repository
 
 - [`CHANGELOG.md`](CHANGELOG.md) — Registro delle funzionalità introdotte in `v1.0.0-beta`.
-- [`store-assets/PRIVACY_POLICY.md`](store-assets/PRIVACY_POLICY.md) — Informativa sulla privacy offline e gestione locale di credenziali, Wallet e Documenti.
+- [`store-assets/PRIVACY_POLICY.md`](store-assets/PRIVACY_POLICY.md) — Informativa sulla privacy offline, gestione locale di credenziali/Wallet/Documenti e trasferimenti espliciti cifrati verso server privati.
 - [`store-assets/listing-it.md`](store-assets/listing-it.md) — Testi e checklist per la scheda Google Play Store.
 - [`store-assets/screenshots/README.md`](store-assets/screenshots/README.md) — Guida all'acquisizione degli screenshot reali con `FLAG_SECURE`.

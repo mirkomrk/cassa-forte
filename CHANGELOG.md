@@ -27,5 +27,10 @@
 - Scheda dettaglio con separazione Fronte/Retro, zoom immagini a schermo intero (**pinch-to-zoom `1x–5x`**), visualizzatore **PDF multipagina** (`PdfRenderer`), sostituzione/rimozione individuale allegati, ricerca/filtri ed evidenziazione scadenze prossime in-app.
 - Cifratura locale AES-256-GCM dei record in Room (`vault_documents`, `MIGRATION_4_5`) e degli allegati binari `.enc` nella cartella privata `filesDir/vault_documents_enc`.
 
-### Backup `.vault` (v4)
+### Backup `.vault` (v4) e Server Privati (Nextcloud / WebDAV)
 - Formato cifrato `.vault` aggiornato alla versione 4 per includere in modo integrale e cifrato credenziali, carte Wallet (con loghi) e documenti (con immagini fronte/retro e PDF), mantenendo compatibilità con i backup v1, v2 e v3.
+- Aggiunta sezione **Server privato (Nextcloud / WebDAV)** in *Backup e Ripristino* per collegare server **Nextcloud / ownCloud** e host **WebDAV / NAS locali** (es. CasaOS, Synology, TrueNAS).
+- Credenziali dei server cifrate localmente con **AES-256-GCM** in Room (`private_backup_servers`, `MIGRATION_5_6`), test connessione WebDAV (`PROPFIND`), creazione automatica cartella remota (`MKCOL`), invio di un nuovo backup `.vault` cifrato oppure di un file `.vault` già salvato sul dispositivo, e ripristino diretto dai file `.vault` presenti sul server.
+- Validazione rigorosa degli URL (HTTPS obbligatorio su domini pubblici, HTTP limitato alla rete locale/LAN), blocco dei redirect automatici con credenziali e parser XML protetto.
+- Dashboard principale snellita rimuovendo la card backup duplicata sotto la ricerca (l'accesso rapido resta accanto alle Impostazioni nella barra superiore) e reso omogeneo il pulsante circolare solo-icona del Wallet rispetto al pulsante `+`.
+

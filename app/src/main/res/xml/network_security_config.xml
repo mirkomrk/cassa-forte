@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      Allows user-configured local LAN self-hosted WebDAV/Nextcloud servers (e.g. 192.168.x.x)
+      and user-installed local CA certificates. Public internet HTTP is still blocked in Kotlin
+      by PrivateServerUrlValidator (HTTPS required for non-LAN hosts) and GitHubUpdateChecker.
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

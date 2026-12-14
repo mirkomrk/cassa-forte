@@ -2,6 +2,7 @@ package com.example.data.security
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import com.example.data.CredentialRepository
 import com.example.data.VaultMetaStore
 import com.example.data.documents.DocumentFileStorage
@@ -28,6 +29,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -990,6 +993,88 @@ class VaultBackupManager(
     )
   }
 
+  fun isValidBackupEnvelopeBytes(bytes: ByteArray): Boolean {
+    if (bytes.isEmpty() || bytes.size > MAX_BACKUP_BYTES) return false
+    val envelope =
+      runCatching { envelopeAdapter.fromJson(bytes.toString(Charsets.UTF_8)) }.getOrNull()
+        ?: return false
+    return (envelope.format == BACKUP_FORMAT_V2 || envelope.format == BACKUP_FORMAT_V1) &&
+      envelope.kdf == KDF_PBKDF2_SHA256 &&
+      envelope.iterations in 1_000..2_000_000 &&
+      envelope.saltHex.isNotBlank() &&
+      envelope.ivHex.isNotBlank() &&
+      envelope.ciphertextHex.isNotBlank()
+  }
+
+  suspend fun createVaultBackupBytes(
+    passphrase: CharArray,
+  ): Pair<BackupOperationResult, ByteArray?> {
+    val snapshot = credentialRepository.getAllCredentialsSnapshot()
+    val walletSnapshot = walletRepository?.getAllCardsSnapshot().orEmpty()
+    val documentsSnapshot = documentRepository?.getAllDocumentsSnapshot().orEmpty()
+    if (snapshot.isEmpty() && walletSnapshot.isEmpty() && documentsSnapshot.isEmpty()) {
+      VaultCryptoEngine.wipe(passphrase)
+      return BackupOperationResult.EmptyVault to null
+    }
+    val encryptedBytes =
+      createEncryptedBackupBytes(snapshot, passphrase, walletSnapshot, documentsSnapshot)
+    return BackupOperationResult.Success(
+      snapshot.size + walletSnapshot.size + documentsSnapshot.size
+    ) to encryptedBytes
+  }
+
+  fun markBackupExportedNow() {
+    val now = clock()
+    metaStore.setLastBackupTimestamp(now)
+    _lastBackupTimestamp.value = now
+  }
+
+  suspend fun readAndValidateBackupUriBytes(uri: Uri): ByteArray? {
+    val resolver = context?.applicationContext?.contentResolver ?: return null
+    val bytes =
+      withContext(ioDispatcher) {
+        runCatching {
+          resolver.openInputStream(uri)?.use { stream ->
+            readBoundedBytes(stream, MAX_BACKUP_BYTES)
+          }
+        }.getOrNull()
+      } ?: return null
+    return bytes.takeIf { isValidBackupEnvelopeBytes(it) }
+  }
+
+  suspend fun readUriDisplayName(uri: Uri): String? {
+    val resolver = context?.applicationContext?.contentResolver ?: return uri.lastPathSegment
+    return withContext(ioDispatcher) {
+      val queried =
+        runCatching {
+          resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+              val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+              if (idx >= 0) cursor.getString(idx) else null
+            } else {
+              null
+            }
+          }
+        }.getOrNull()
+      queried?.takeIf { it.isNotBlank() }
+        ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+    }
+  }
+
+  private fun readBoundedBytes(stream: InputStream, maxBytes: Int): ByteArray? {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    var total = 0
+    while (true) {
+      val read = stream.read(buffer)
+      if (read == -1) break
+      total += read
+      if (total > maxBytes) return null
+      out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
+  }
+
   suspend fun decryptBackupFromUri(uri: Uri, passphrase: CharArray): BackupDecryptResult {
     val resolver = context?.applicationContext?.contentResolver ?: run {
       VaultCryptoEngine.wipe(passphrase)
@@ -999,8 +1084,7 @@ class VaultBackupManager(
       withContext(ioDispatcher) {
         runCatching {
           resolver.openInputStream(uri)?.use { stream ->
-            val raw = stream.readBytes()
-            if (raw.size > MAX_BACKUP_BYTES) null else raw
+            readBoundedBytes(stream, MAX_BACKUP_BYTES)
           }
         }.getOrNull()
       }
@@ -1059,6 +1143,6 @@ class VaultBackupManager(
     const val BACKUP_FORMAT_V2 = "CASSAFORTE_VAULT_V2"
     const val KDF_PBKDF2_SHA256 = "PBKDF2WithHmacSHA256"
     const val MIN_PASSPHRASE_LENGTH = 8
-    private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024 // 64 MB safety cap for attachments
+    const val MAX_BACKUP_BYTES = 64 * 1024 * 1024 // 64 MB safety cap for attachments
   }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,18 +26,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.TableView
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +56,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,14 +75,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.remote.PrivateServerUrlValidation
+import com.example.data.remote.PrivateServerUrlValidator
 import com.example.data.security.RestoreMergeMode
+import com.example.model.PrivateBackupServer
+import com.example.model.PrivateServerType
 import com.example.ui.components.CsvExportDialog
 import com.example.ui.components.CsvImportPreviewDialog
 import com.example.ui.components.LocalExternalPickerActive
+import com.example.ui.components.PrivateServerEditorDialog
+import com.example.ui.components.RemoteBackupListDialog
 import com.example.ui.components.VaultPrimaryButton
 import com.example.ui.components.VaultRestorePreviewDialog
 import com.example.ui.components.VaultScreenSecurity
@@ -116,10 +133,31 @@ fun BackupRestoreScreen(
   onDismissCsvImportModal: () -> Unit,
   onConsumeSnackbar: () -> Unit,
   onBack: () -> Unit,
+  onOpenAddServer: () -> Unit = {},
+  onOpenEditServer: (PrivateBackupServer) -> Unit = {},
+  onDismissServerEditor: () -> Unit = {},
+  onServerNameChange: (String) -> Unit = {},
+  onServerTypeSelected: (PrivateServerType) -> Unit = {},
+  onServerUrlChange: (String) -> Unit = {},
+  onServerUsernameChange: (String) -> Unit = {},
+  onServerPasswordChange: (String) -> Unit = {},
+  onServerFolderChange: (String) -> Unit = {},
+  onTestServerConnection: () -> Unit = {},
+  onSaveServer: () -> Unit = {},
+  onRequestDeleteServer: (PrivateBackupServer) -> Unit = {},
+  onDismissDeleteServer: () -> Unit = {},
+  onConfirmDeleteServer: () -> Unit = {},
+  onStartCreateAndUploadToServer: (String) -> Unit = {},
+  onExistingVaultFilePickedForServer: (String, Uri) -> Unit = { _, _ -> },
+  onOpenRemoteServerBackups: (PrivateBackupServer) -> Unit = {},
+  onRefreshRemoteServerBackups: () -> Unit = {},
+  onSelectRemoteBackupForRestore: (String) -> Unit = {},
+  onDismissRemoteServerBackups: () -> Unit = {},
 ) {
   val customColors = VaultThemeColors.current
   val snackbarHostState = remember { SnackbarHostState() }
   val setExternalPickerActive = LocalExternalPickerActive.current
+  var pendingUploadServerId by remember { mutableStateOf<String?>(null) }
 
   val exportLauncher =
     rememberLauncherForActivityResult(
@@ -136,6 +174,16 @@ fun BackupRestoreScreen(
       setExternalPickerActive(false)
       if (uri != null) {
         onRestoreUriSelected(uri)
+      }
+    }
+
+  val existingVaultForServerLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      setExternalPickerActive(false)
+      val serverId = pendingUploadServerId
+      pendingUploadServerId = null
+      if (uri != null && serverId != null) {
+        onExistingVaultFilePickedForServer(serverId, uri)
       }
     }
 
@@ -352,6 +400,68 @@ fun BackupRestoreScreen(
           }
         }
 
+        // Private Server (Nextcloud / local WebDAV) Backup Card
+        Surface(
+          shape = RoundedCornerShape(16.dp),
+          color = customColors.surface,
+          border = BorderStroke(1.dp, customColors.border),
+          modifier = Modifier.fillMaxWidth().testTag("backup_private_server_section"),
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Text(
+              text = stringResource(R.string.server_backup_card_title),
+              style = MaterialTheme.typography.titleMedium,
+              color = customColors.primaryText,
+            )
+            Text(
+              text = stringResource(R.string.server_backup_card_desc),
+              style = MaterialTheme.typography.bodyMedium,
+              color = customColors.secondaryText,
+            )
+
+            if (uiState.privateServers.isEmpty()) {
+              Text(
+                text = stringResource(R.string.server_backup_empty_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = customColors.secondaryText,
+              )
+            } else {
+              Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                uiState.privateServers.forEach { server ->
+                  PrivateServerItemCard(
+                    server = server,
+                    isBusy = uiState.activeServerIdBusy == server.id,
+                    anyBusy = uiState.activeServerIdBusy != null || uiState.isBusy,
+                    onSendNewBackup = { onStartCreateAndUploadToServer(server.id) },
+                    onSendExistingVault = {
+                      pendingUploadServerId = server.id
+                      setExternalPickerActive(true)
+                      runCatching { existingVaultForServerLauncher.launch(arrayOf("*/*")) }
+                        .onFailure {
+                          setExternalPickerActive(false)
+                          pendingUploadServerId = null
+                        }
+                    },
+                    onBrowseRestore = { onOpenRemoteServerBackups(server) },
+                    onEdit = { onOpenEditServer(server) },
+                    onDelete = { onRequestDeleteServer(server) },
+                  )
+                }
+              }
+            }
+
+            VaultTonalButton(
+              text = stringResource(R.string.server_backup_add_button),
+              onClick = onOpenAddServer,
+              icon = Icons.Outlined.Add,
+              modifier = Modifier.testTag("backup_add_server_button"),
+            )
+          }
+        }
+
         // Plaintext CSV Export Card
         Surface(
           shape = RoundedCornerShape(16.dp),
@@ -543,6 +653,247 @@ fun BackupRestoreScreen(
       onDismiss = onDismissCsvImportModal,
     )
   }
+
+  uiState.serverEditorModal?.let { editorState ->
+    PrivateServerEditorDialog(
+      state = editorState,
+      onNameChange = onServerNameChange,
+      onTypeSelected = onServerTypeSelected,
+      onUrlChange = onServerUrlChange,
+      onUsernameChange = onServerUsernameChange,
+      onPasswordChange = onServerPasswordChange,
+      onFolderChange = onServerFolderChange,
+      onTestConnection = onTestServerConnection,
+      onSave = onSaveServer,
+      onDismiss = onDismissServerEditor,
+    )
+  }
+
+  uiState.remoteFilesModal?.let { remoteState ->
+    RemoteBackupListDialog(
+      state = remoteState,
+      onRefresh = onRefreshRemoteServerBackups,
+      onSelectFile = onSelectRemoteBackupForRestore,
+      onDismiss = onDismissRemoteServerBackups,
+    )
+  }
+
+  uiState.deleteServerConfirm?.let { serverToDelete ->
+    AlertDialog(
+      onDismissRequest = onDismissDeleteServer,
+      properties = DialogProperties(securePolicy = VaultScreenSecurity.dialogSecurePolicy),
+      containerColor = customColors.surface,
+      title = {
+        Text(
+          text = stringResource(R.string.server_delete_title),
+          color = customColors.primaryText,
+        )
+      },
+      text = {
+        Text(
+          text = stringResource(R.string.server_delete_body, serverToDelete.name),
+          color = customColors.secondaryText,
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = onConfirmDeleteServer,
+          modifier = Modifier.heightIn(min = 48.dp).testTag("server_delete_confirm_button"),
+        ) {
+          Text(
+            text = stringResource(R.string.server_action_delete),
+            color = MaterialTheme.colorScheme.error,
+          )
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = onDismissDeleteServer,
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text(
+            text = stringResource(R.string.add_cancel_button),
+            color = customColors.secondaryText,
+          )
+        }
+      },
+    )
+  }
+}
+
+@Composable
+private fun PrivateServerItemCard(
+  server: PrivateBackupServer,
+  isBusy: Boolean,
+  anyBusy: Boolean,
+  onSendNewBackup: () -> Unit,
+  onSendExistingVault: () -> Unit,
+  onBrowseRestore: () -> Unit,
+  onEdit: () -> Unit,
+  onDelete: () -> Unit,
+) {
+  val customColors = VaultThemeColors.current
+  val isLanHttp =
+    (PrivateServerUrlValidator.validateAndNormalize(server.serverUrl)
+      as? PrivateServerUrlValidation.Valid)?.isCleartextLan == true
+  val lastUploadLabel =
+    if (server.lastUploadedAtMillis > 0L) {
+      val dateStr =
+        SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.ITALIAN)
+          .format(Date(server.lastUploadedAtMillis))
+      stringResource(
+        R.string.server_last_upload_fmt,
+        dateStr,
+        server.lastUploadedFileName.ifBlank { ".vault" },
+      )
+    } else {
+      stringResource(R.string.server_never_uploaded)
+    }
+
+  Surface(
+    shape = RoundedCornerShape(14.dp),
+    color = customColors.background,
+    border = BorderStroke(1.dp, customColors.border),
+    modifier = Modifier.fillMaxWidth().testTag("private_server_card_${server.id}"),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(
+          imageVector =
+            if (server.type == PrivateServerType.NEXTCLOUD) Icons.Outlined.CloudQueue
+            else Icons.Outlined.Storage,
+          contentDescription = null,
+          tint = customColors.secondary,
+          modifier = Modifier.size(22.dp),
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = server.name,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = customColors.primaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Text(
+            text =
+              "${server.type.displayName} • ${
+                stringResource(if (isLanHttp) R.string.server_badge_lan_http else R.string.server_badge_https)
+              }",
+            style = MaterialTheme.typography.labelSmall,
+            color = customColors.secondary,
+          )
+        }
+        IconButton(
+          onClick = onEdit,
+          enabled = !anyBusy,
+          modifier = Modifier.size(48.dp).testTag("server_edit_${server.id}"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.Edit,
+            contentDescription = stringResource(R.string.server_action_edit),
+            tint = customColors.icon,
+          )
+        }
+        IconButton(
+          onClick = onDelete,
+          enabled = !anyBusy,
+          modifier = Modifier.size(48.dp).testTag("server_delete_${server.id}"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.Delete,
+            contentDescription = stringResource(R.string.server_action_delete),
+            tint = customColors.secondaryText,
+          )
+        }
+      }
+
+      Text(
+        text = "${server.serverUrl}  •  /${server.remoteFolder.ifBlank { "" }}",
+        style = MaterialTheme.typography.bodySmall,
+        color = customColors.secondaryText,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+
+      Text(
+        text = lastUploadLabel,
+        style = MaterialTheme.typography.labelSmall,
+        color = customColors.secondaryText,
+      )
+
+      if (isBusy) {
+        LinearProgressIndicator(
+          modifier = Modifier.fillMaxWidth(),
+          color = customColors.secondary,
+        )
+      }
+
+      VaultPrimaryButton(
+        text = stringResource(R.string.server_action_send_new),
+        onClick = onSendNewBackup,
+        enabled = !anyBusy,
+        icon = Icons.Outlined.CloudUpload,
+        modifier = Modifier.testTag("server_send_new_${server.id}"),
+      )
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        OutlinedButton(
+          onClick = onSendExistingVault,
+          enabled = !anyBusy,
+          shape = RoundedCornerShape(12.dp),
+          border = BorderStroke(1.dp, customColors.border),
+          modifier =
+            Modifier.weight(1f).heightIn(min = 48.dp).testTag("server_send_existing_${server.id}"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.FolderOpen,
+            contentDescription = null,
+            tint = customColors.icon,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text = stringResource(R.string.server_action_send_existing),
+            color = customColors.primaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+        OutlinedButton(
+          onClick = onBrowseRestore,
+          enabled = !anyBusy,
+          shape = RoundedCornerShape(12.dp),
+          border = BorderStroke(1.dp, customColors.border),
+          modifier =
+            Modifier.weight(1f).heightIn(min = 48.dp).testTag("server_restore_${server.id}"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.CloudDownload,
+            contentDescription = null,
+            tint = customColors.icon,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text = stringResource(R.string.server_action_browse_restore),
+            color = customColors.primaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+    }
+  }
 }
 
 @Composable
@@ -584,8 +935,11 @@ private fun BackupPassphraseDialog(
         Text(
           text =
             stringResource(
-              if (isExport) R.string.backup_export_dialog_title
-              else R.string.backup_restore_dialog_title,
+              when {
+                isExport && uiState.isExportingToServer -> R.string.server_export_dialog_title
+                isExport -> R.string.backup_export_dialog_title
+                else -> R.string.backup_restore_dialog_title
+              },
             ),
           style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
           color = customColors.primaryText,
@@ -593,8 +947,11 @@ private fun BackupPassphraseDialog(
         Text(
           text =
             stringResource(
-              if (isExport) R.string.backup_export_dialog_desc
-              else R.string.backup_restore_dialog_desc,
+              when {
+                isExport && uiState.isExportingToServer -> R.string.server_export_dialog_desc
+                isExport -> R.string.backup_export_dialog_desc
+                else -> R.string.backup_restore_dialog_desc
+              },
             ),
           style = MaterialTheme.typography.bodySmall,
           color = customColors.secondaryText,
@@ -655,6 +1012,13 @@ private fun BackupPassphraseDialog(
             text = stringResource(errRes),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
+          )
+        }
+
+        if (uiState.isBusy) {
+          LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth(),
+            color = customColors.secondary,
           )
         }
 

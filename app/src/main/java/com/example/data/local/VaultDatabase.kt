@@ -8,14 +8,20 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-  entities = [CredentialEntity::class, WalletCardEntity::class, VaultDocumentEntity::class],
-  version = 5,
+  entities = [
+    CredentialEntity::class,
+    WalletCardEntity::class,
+    VaultDocumentEntity::class,
+    PrivateBackupServerEntity::class,
+  ],
+  version = 6,
   exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
   abstract fun credentialDao(): CredentialDao
   abstract fun walletCardDao(): WalletCardDao
   abstract fun vaultDocumentDao(): VaultDocumentDao
+  abstract fun privateBackupServerDao(): PrivateBackupServerDao
 
   companion object {
     @Volatile private var instance: VaultDatabase? = null
@@ -84,6 +90,23 @@ abstract class VaultDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_5_6 =
+      object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `private_backup_servers` (
+              `id` TEXT NOT NULL,
+              `encryptedPayload` TEXT NOT NULL DEFAULT '',
+              `payloadIv` TEXT NOT NULL DEFAULT '',
+              `isEncrypted` INTEGER NOT NULL DEFAULT 1,
+              PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+          )
+        }
+      }
+
     fun getInstance(context: Context): VaultDatabase {
       return instance
         ?: synchronized(this) {
@@ -93,7 +116,13 @@ abstract class VaultDatabase : RoomDatabase() {
                 VaultDatabase::class.java,
                 "vault_database",
               )
-              .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+              .addMigrations(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+              )
               .fallbackToDestructiveMigration(false)
               .build()
               .also { instance = it }
