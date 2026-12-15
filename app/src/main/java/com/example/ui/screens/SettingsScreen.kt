@@ -12,14 +12,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -84,6 +89,7 @@ import com.example.ui.components.VaultSubScreenTopBar
 import com.example.ui.security.BiometricPromptHelper
 import com.example.ui.security.findFragmentActivity
 import com.example.ui.theme.ContrastWarning
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.LockAuthMethod
 import com.example.ui.viewmodel.SecurityAction
@@ -145,6 +151,7 @@ fun SettingsScreen(
   onExportSavedThemeJson: (String) -> Pair<String, String>? = { null },
   onImportThemeJson: (String) -> Unit = {},
   onThemeExportFeedback: (Boolean) -> Unit = {},
+  onApplyCurrentTheme: () -> Unit = {},
   onOpenPasswordGenerator: () -> Unit = {},
 ) {
   val context = LocalContext.current
@@ -233,66 +240,39 @@ fun SettingsScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .widthIn(max = 600.dp)
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-      ) {
-        // Appearance & Full Color Customization section
-        SettingsSectionTitle(text = stringResource(R.string.settings_section_appearance))
-        ThemeCustomizationSection(
-          themePreference = uiState.themePreference,
-          dynamicColorEnabled = uiState.dynamicColorEnabled,
-          editingDarkPalette = uiState.editingDarkPalette,
-          editedPalette = uiState.activeEditingPalette,
-          savedCustomThemes = uiState.savedCustomThemes,
-          activeSavedThemeId = uiState.activeSavedThemeId,
-          contrastWarnings = uiState.contrastWarnings,
-          onThemeSelected = onThemeSelected,
-          onDynamicColorChanged = onDynamicColorChanged,
-          onEditingDarkPaletteChanged = onEditingDarkPaletteChanged,
-          onApplyPreset = onApplyPreset,
-          onOpenColorPicker = onOpenColorPicker,
-          onApplyContrastSuggestion = onApplyContrastSuggestion,
-          onOpenSaveCustomTheme = onOpenSaveCustomTheme,
-          onApplySavedTheme = onApplySavedTheme,
-          onEditSavedTheme = onEditSavedTheme,
-          onDuplicateSavedTheme = onDuplicateSavedTheme,
-          onDeleteSavedTheme = onDeleteSavedTheme,
-          onResetFullPalette = onResetFullPalette,
-          onExportCurrentTheme = {
-            val (suggestedName, json) = onExportCurrentThemeJson(defaultThemeExportName)
-            pendingThemeExportJson = json
-            setExternalPickerActive(true)
-            runCatching { themeExportLauncher.launch(suggestedName) }.onFailure {
-              setExternalPickerActive(false)
-              pendingThemeExportJson = null
-              onThemeExportFeedback(false)
-            }
-          },
-          onImportTheme = {
-            setExternalPickerActive(true)
-            runCatching {
-              themeImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-            }.onFailure {
-              setExternalPickerActive(false)
-            }
-          },
-          onExportSavedTheme = { savedTheme ->
-            val exported = onExportSavedThemeJson(savedTheme.id)
-            if (exported == null) {
-              onThemeExportFeedback(false)
-            } else {
-              val (suggestedName, json) = exported
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      val appearanceContent: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          SettingsSectionTitle(text = stringResource(R.string.settings_section_appearance))
+          ThemeCustomizationSection(
+            themePreference = uiState.themePreference,
+            dynamicColorEnabled = uiState.dynamicColorEnabled,
+            editingDarkPalette = uiState.editingDarkPalette,
+            editedPalette = uiState.activeEditingPalette,
+            savedCustomThemes = uiState.savedCustomThemes,
+            activeSavedThemeId = uiState.activeSavedThemeId,
+            contrastWarnings = uiState.contrastWarnings,
+            onThemeSelected = onThemeSelected,
+            onDynamicColorChanged = onDynamicColorChanged,
+            onEditingDarkPaletteChanged = onEditingDarkPaletteChanged,
+            onApplyPreset = onApplyPreset,
+            onOpenColorPicker = onOpenColorPicker,
+            onApplyContrastSuggestion = onApplyContrastSuggestion,
+            onOpenSaveCustomTheme = onOpenSaveCustomTheme,
+            onApplySavedTheme = onApplySavedTheme,
+            onEditSavedTheme = onEditSavedTheme,
+            onDuplicateSavedTheme = onDuplicateSavedTheme,
+            onDeleteSavedTheme = onDeleteSavedTheme,
+            onResetFullPalette = onResetFullPalette,
+            onApplyCurrentTheme = onApplyCurrentTheme,
+            onExportCurrentTheme = {
+              val (suggestedName, json) = onExportCurrentThemeJson(defaultThemeExportName)
               pendingThemeExportJson = json
               setExternalPickerActive(true)
               runCatching { themeExportLauncher.launch(suggestedName) }.onFailure {
@@ -300,12 +280,40 @@ fun SettingsScreen(
                 pendingThemeExportJson = null
                 onThemeExportFeedback(false)
               }
-            }
-          },
-        )
+            },
+            onImportTheme = {
+              setExternalPickerActive(true)
+              runCatching {
+                themeImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+              }.onFailure {
+                setExternalPickerActive(false)
+              }
+            },
+            onExportSavedTheme = { savedTheme ->
+              val exported = onExportSavedThemeJson(savedTheme.id)
+              if (exported == null) {
+                onThemeExportFeedback(false)
+              } else {
+                val (suggestedName, json) = exported
+                pendingThemeExportJson = json
+                setExternalPickerActive(true)
+                runCatching { themeExportLauncher.launch(suggestedName) }.onFailure {
+                  setExternalPickerActive(false)
+                  pendingThemeExportJson = null
+                  onThemeExportFeedback(false)
+                }
+              }
+            },
+          )
+        }
+      }
 
-        // Security section
-        SettingsSectionTitle(text = stringResource(R.string.settings_section_security))
+      val securityAndDataContent: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+          // Security section
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+
+            SettingsSectionTitle(text = stringResource(R.string.settings_section_security))
         Surface(
           shape = RoundedCornerShape(16.dp),
           color = customColors.surface,
@@ -500,9 +508,11 @@ fun SettingsScreen(
             )
           }
         }
+      }
 
-        // Data & Backup section
-        SettingsSectionTitle(text = stringResource(R.string.settings_section_data))
+          // Data & Backup section
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SettingsSectionTitle(text = stringResource(R.string.settings_section_data))
         Surface(
           shape = RoundedCornerShape(16.dp),
           color = customColors.surface,
@@ -589,16 +599,69 @@ fun SettingsScreen(
             }
           }
         }
+      }
 
-        Spacer(modifier = Modifier.height(4.dp))
+          Text(
+            text = stringResource(R.string.settings_version_footer, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.labelMedium,
+            color = customColors.secondaryText,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+          )
+        }
+      }
 
-        Text(
-          text = stringResource(R.string.settings_version_footer, BuildConfig.VERSION_NAME),
-          style = MaterialTheme.typography.labelMedium,
-          color = customColors.secondaryText,
-          textAlign = TextAlign.Center,
-          modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        )
+      Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+      ) {
+        if (spec.useExpandedSplitPane) {
+          Row(
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.wideContentMaxWidth)
+                .padding(horizontal = spec.horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+          ) {
+            Column(
+              modifier =
+                Modifier
+                  .weight(1.05f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+            ) {
+              appearanceContent()
+            }
+            Column(
+              modifier =
+                Modifier
+                  .weight(0.95f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+            ) {
+              securityAndDataContent()
+            }
+          }
+        } else {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.singleColumnMaxWidth)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+          ) {
+            appearanceContent()
+            securityAndDataContent()
+          }
+        }
       }
     }
   }

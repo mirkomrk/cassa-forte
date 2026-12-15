@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,6 +65,7 @@ import com.example.data.security.PasswordGeneratorEngine
 import com.example.data.security.PasswordStrengthLevel
 import com.example.data.security.VaultClipboardHelper
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultMonoTextStyle
 import com.example.ui.theme.VaultThemeColors
 import kotlin.math.roundToInt
@@ -139,20 +142,27 @@ fun PasswordGeneratorDialog(
         usePlatformDefaultWidth = false,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(20.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).widthIn(max = 520.dp),
-    ) {
-      Column(
+    VaultAdaptiveContainer { spec ->
+      Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = customColors.surface,
+        border = BorderStroke(1.dp, customColors.border),
         modifier =
           Modifier
+            .widthIn(max = spec.dialogMaxWidth)
+            .heightIn(max = (spec.maxHeight * 0.92f).coerceAtLeast(320.dp))
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .imePadding()
+            .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 18.dp, vertical = 12.dp),
       ) {
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState())
+              .padding(if (spec.isUltraCompactWidth) 16.dp else 20.dp),
+          verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
         // Header
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -440,6 +450,7 @@ fun PasswordGeneratorDialog(
           }
         }
       }
+    }
     }
   }
 }

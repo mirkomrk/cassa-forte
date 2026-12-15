@@ -8,18 +8,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -59,6 +66,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.wallet.DecodedWalletCode
@@ -74,6 +82,7 @@ import com.example.ui.components.wallet.WalletCodeGraphicPlate
 import com.example.ui.components.wallet.WalletScanTargetMode
 import com.example.ui.components.wallet.WalletStoreLogoBadge
 import com.example.ui.components.wallet.walletCategoryIcon
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.AddEditWalletCardUiState
 
@@ -149,21 +158,16 @@ fun AddEditWalletCardScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .widthIn(max = 600.dp)
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .imePadding()
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      val detailsAndLogoPane: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (uiState.isDecodingImage) {
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -312,8 +316,9 @@ fun AddEditWalletCardScreen(
                 OutlinedButton(
                   onClick = logoPickerLauncher,
                   shape = RoundedCornerShape(10.dp),
+                  contentPadding = PaddingValues(horizontal = 10.dp),
                   border = BorderStroke(1.dp, customColors.border),
-                  modifier = Modifier.height(48.dp).testTag("wallet_logo_pick_button"),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("wallet_logo_pick_button"),
                 ) {
                   Icon(
                     imageVector = Icons.Outlined.Image,
@@ -329,6 +334,8 @@ fun AddEditWalletCardScreen(
                         else R.string.wallet_logo_choose
                       ),
                     color = customColors.primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                   )
                 }
 
@@ -337,7 +344,7 @@ fun AddEditWalletCardScreen(
                     onClick = onRemoveLogo,
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, customColors.border),
-                    modifier = Modifier.height(48.dp).testTag("wallet_logo_remove_button"),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("wallet_logo_remove_button"),
                   ) {
                     Icon(
                       imageVector = Icons.Outlined.DeleteOutline,
@@ -351,7 +358,11 @@ fun AddEditWalletCardScreen(
             }
           }
         }
+        }
+      }
 
+      val codesPane: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Barcode (1D / PDF417) Section
         Surface(
           shape = RoundedCornerShape(16.dp),
@@ -376,8 +387,9 @@ fun AddEditWalletCardScreen(
               OutlinedButton(
                 onClick = { scannerTargetMode = WalletScanTargetMode.BARCODE_1D_OR_PDF417 },
                 shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 border = BorderStroke(1.dp, customColors.border),
-                modifier = Modifier.weight(1f).height(48.dp).testTag("wallet_barcode_scan_btn"),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wallet_barcode_scan_btn"),
               ) {
                 Icon(
                   imageVector = Icons.Outlined.QrCodeScanner,
@@ -386,14 +398,20 @@ fun AddEditWalletCardScreen(
                   modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.wallet_action_scan_camera), color = customColors.primaryText)
+                Text(
+                  text = stringResource(R.string.wallet_action_scan_camera),
+                  color = customColors.primaryText,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
 
               OutlinedButton(
                 onClick = barcodeImagePickerLauncher,
                 shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 border = BorderStroke(1.dp, customColors.border),
-                modifier = Modifier.weight(1f).height(48.dp).testTag("wallet_barcode_import_btn"),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wallet_barcode_import_btn"),
               ) {
                 Icon(
                   imageVector = Icons.Outlined.Image,
@@ -402,7 +420,12 @@ fun AddEditWalletCardScreen(
                   modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.wallet_action_import_image), color = customColors.primaryText)
+                Text(
+                  text = stringResource(R.string.wallet_action_import_image),
+                  color = customColors.primaryText,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
             }
 
@@ -510,8 +533,9 @@ fun AddEditWalletCardScreen(
               OutlinedButton(
                 onClick = { scannerTargetMode = WalletScanTargetMode.QR_ONLY },
                 shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 border = BorderStroke(1.dp, customColors.border),
-                modifier = Modifier.weight(1f).height(48.dp).testTag("wallet_qr_scan_btn"),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wallet_qr_scan_btn"),
               ) {
                 Icon(
                   imageVector = Icons.Outlined.QrCodeScanner,
@@ -520,14 +544,20 @@ fun AddEditWalletCardScreen(
                   modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.wallet_action_scan_camera), color = customColors.primaryText)
+                Text(
+                  text = stringResource(R.string.wallet_action_scan_camera),
+                  color = customColors.primaryText,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
 
               OutlinedButton(
                 onClick = qrImagePickerLauncher,
                 shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 border = BorderStroke(1.dp, customColors.border),
-                modifier = Modifier.weight(1f).height(48.dp).testTag("wallet_qr_import_btn"),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wallet_qr_import_btn"),
               ) {
                 Icon(
                   imageVector = Icons.Outlined.Image,
@@ -536,7 +566,12 @@ fun AddEditWalletCardScreen(
                   modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.wallet_action_import_image), color = customColors.primaryText)
+                Text(
+                  text = stringResource(R.string.wallet_action_import_image),
+                  color = customColors.primaryText,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
             }
 
@@ -572,7 +607,11 @@ fun AddEditWalletCardScreen(
             }
           }
         }
+        }
+      }
 
+      val notesAndSavePane: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Notes & Favorite Section
         Surface(
           shape = RoundedCornerShape(16.dp),
@@ -637,8 +676,65 @@ fun AddEditWalletCardScreen(
           enabled = !uiState.isSaving,
           modifier = Modifier.testTag("wallet_save_button"),
         )
+        }
+      }
 
-        Spacer(modifier = Modifier.height(10.dp))
+      Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+      ) {
+        if (spec.useTwoColumnLayout) {
+          Row(
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.wideContentMaxWidth)
+                .padding(horizontal = spec.horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+          ) {
+            Column(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+              verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+              detailsAndLogoPane()
+              notesAndSavePane()
+            }
+            Column(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+              verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+              codesPane()
+            }
+          }
+        } else {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.singleColumnMaxWidth)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+          ) {
+            detailsAndLogoPane()
+            codesPane()
+            notesAndSavePane()
+            Spacer(modifier = Modifier.height(10.dp))
+          }
+        }
       }
     }
   }

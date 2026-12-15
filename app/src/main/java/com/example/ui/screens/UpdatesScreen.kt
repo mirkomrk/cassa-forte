@@ -6,17 +6,24 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,11 +56,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.updates.UpdateCheckErrorKind
 import com.example.data.updates.UpdateCheckOutcome
 import com.example.ui.components.VaultSubScreenTopBar
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.UpdatesUiState
 import kotlinx.coroutines.launch
@@ -83,20 +92,14 @@ fun UpdatesScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .widthIn(max = 600.dp)
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      val installedVersionCard: @Composable () -> Unit = {
         // Installed version card
         Surface(
           shape = RoundedCornerShape(16.dp),
@@ -197,15 +200,18 @@ fun UpdatesScreen(
                   onClick = onSaveRepoSlug,
                   shape = RoundedCornerShape(12.dp),
                   border = BorderStroke(1.dp, customColors.border),
+                  contentPadding = PaddingValues(horizontal = 12.dp),
                   modifier =
                     Modifier
                       .padding(top = 6.dp)
-                      .height(52.dp)
+                      .heightIn(min = 52.dp)
                       .testTag("updates_repo_save_button"),
                 ) {
                   Text(
                     text = stringResource(R.string.updates_repo_save_button),
                     color = customColors.primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                   )
                 }
               }
@@ -219,7 +225,7 @@ fun UpdatesScreen(
                 ButtonDefaults.buttonColors(
                   containerColor = customColors.primaryButton,
                 ),
-              modifier = Modifier.fillMaxWidth().height(48.dp).testTag("updates_check_button"),
+              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("updates_check_button"),
             ) {
               if (uiState.isChecking) {
                 CircularProgressIndicator(
@@ -241,7 +247,9 @@ fun UpdatesScreen(
             }
           }
         }
+      }
 
+      val outcomeCard: @Composable () -> Unit = {
         // Outcome card
         when (val outcome = uiState.outcome) {
           UpdateCheckOutcome.Idle -> Unit
@@ -391,6 +399,59 @@ fun UpdatesScreen(
                 }
               }
             }
+          }
+        }
+      }
+
+      Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+      ) {
+        if (spec.useExpandedSplitPane && uiState.outcome != UpdateCheckOutcome.Idle) {
+          Row(
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.wideContentMaxWidth)
+                .padding(horizontal = spec.horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+          ) {
+            Column(
+              modifier =
+                Modifier
+                  .weight(0.95f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+            ) {
+              installedVersionCard()
+            }
+            Column(
+              modifier =
+                Modifier
+                  .weight(1.05f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+            ) {
+              outcomeCard()
+            }
+          }
+        } else {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.singleColumnMaxWidth)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+          ) {
+            installedVersionCard()
+            outcomeCard()
           }
         }
       }

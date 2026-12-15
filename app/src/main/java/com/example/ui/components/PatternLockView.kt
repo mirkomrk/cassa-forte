@@ -49,10 +49,11 @@ fun PatternLockView(
     if (enabled) customColors.border
     else customColors.border.copy(alpha = 0.35f)
 
+  val safeMinSize = minOf(196.dp, maxGridSize)
   Box(
     modifier =
       modifier
-        .sizeIn(minWidth = 240.dp, minHeight = 240.dp, maxWidth = maxGridSize, maxHeight = maxGridSize)
+        .sizeIn(minWidth = safeMinSize, minHeight = safeMinSize, maxWidth = maxGridSize, maxHeight = maxGridSize)
         .aspectRatio(1f)
         .testTag("pattern_lock_grid"),
     contentAlignment = Alignment.Center,

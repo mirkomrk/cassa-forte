@@ -29,16 +29,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -109,6 +118,7 @@ import com.example.model.DocumentType
 import com.example.ui.components.LocalExternalPickerActive
 import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
@@ -336,20 +346,27 @@ fun DocumentCameraCaptureDialog(
         securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 16.dp)
-          .testTag("doc_camera_capture_dialog"),
-    ) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    VaultAdaptiveContainer { spec ->
+      Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = customColors.surface,
+        border = BorderStroke(1.dp, customColors.border),
+        modifier =
+          Modifier
+            .widthIn(max = spec.dialogMaxWidth)
+            .heightIn(max = (spec.maxHeight * 0.92f).coerceAtLeast(320.dp))
+            .fillMaxWidth()
+            .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 16.dp, vertical = 12.dp)
+            .testTag("doc_camera_capture_dialog"),
       ) {
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState())
+              .padding(if (spec.isUltraCompactWidth) 14.dp else 18.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -445,7 +462,7 @@ fun DocumentCameraCaptureDialog(
             modifier =
               Modifier
                 .fillMaxWidth()
-                .height(320.dp)
+                .height(if (spec.isShortHeight) 180.dp else 320.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
@@ -458,7 +475,7 @@ fun DocumentCameraCaptureDialog(
               modifier =
                 Modifier
                   .fillMaxWidth(0.86f)
-                  .height(210.dp)
+                  .height(if (spec.isShortHeight) 125.dp else 210.dp)
                   .border(
                     width = 2.dp,
                     color = Color.White.copy(alpha = 0.8f),
@@ -615,6 +632,7 @@ fun DocumentCameraCaptureDialog(
     }
   }
 }
+}
 
 private fun extractOrientedJpegBytes(image: ImageProxy): ByteArray? =
   runCatching {
@@ -708,6 +726,7 @@ fun DocumentFullscreenImageDialog(
             .align(Alignment.TopCenter)
             .fillMaxWidth()
             .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             .background(Color.Black.copy(alpha = 0.55f))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -847,6 +866,7 @@ fun DocumentFullscreenPdfDialog(
             .align(Alignment.TopCenter)
             .fillMaxWidth()
             .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             .background(Color.Black.copy(alpha = 0.65f))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -888,6 +908,7 @@ fun DocumentFullscreenPdfDialog(
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             .background(Color.Black.copy(alpha = 0.65f))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

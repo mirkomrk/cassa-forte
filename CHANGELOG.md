@@ -11,7 +11,7 @@
 ### Credenziali e Personalizzazione
 - Archivio credenziali con ricerca, filtri per categoria e icone da preset, app installate e icon pack compatibili salvate localmente.
 - **Generatore password sicuro (`SecureRandom`)** configurabile (`8–64` caratteri, maiuscole, minuscole, numeri, simboli, esclusione caratteri ambigui `0/O/1/l/I`, barra di robustezza/entropia e copia protetta), accessibile dalla barra superiore della dashboard, dalle Impostazioni e dalla schermata Aggiungi/Modifica credenziale per generare e salvare rapidamente password uniche per siti e app.
-- Sistema **Temi personalizzati salvabili (`Salva tema`)** su 10 slot colore separati per modalità Chiaro, Scuro e Sistema, con salvataggio, applicazione, modifica, duplicazione, eliminazione con conferma, **deposito/esportazione** e **importazione** di file tema `.cassafortetheme.json` tramite Storage Access Framework con validazione rigida e gestione automatica dei nomi duplicati.
+- Sistema **Temi personalizzati salvabili (`Salva tema` / `Applica tema`)** su 10 slot colore separati per modalità Chiaro, Scuro e Sistema, con applicazione immediata del tema generato o di qualsiasi tema salvato tramite pulsante dedicato **Applica tema**, modifica, duplicazione, eliminazione con conferma, **deposito/esportazione** e **importazione** di file tema `.cassafortetheme.json` tramite Storage Access Framework con validazione rigida e gestione automatica dei nomi duplicati.
 - Controllo manuale aggiornamenti in-app (**Impostazioni → Aggiornamenti**) tramite GitHub Releases API con riconoscimento release stabili/beta, changelog e download diretto dell'asset `.apk`.
 
 ### Wallet — Carte Fedeltà e Carte Spesa
@@ -34,4 +34,11 @@
 - Credenziali dei server cifrate localmente con **AES-256-GCM** in Room (`private_backup_servers`, `MIGRATION_5_6`), test connessione WebDAV (`PROPFIND`), creazione automatica cartella remota (`MKCOL`), invio di un nuovo backup `.vault` cifrato oppure di un file `.vault` già salvato sul dispositivo, e ripristino diretto dai file `.vault` presenti sul server.
 - Validazione rigorosa degli URL (HTTPS obbligatorio su domini pubblici, HTTP limitato alla rete locale/LAN), blocco dei redirect automatici con credenziali e parser XML protetto.
 - Dashboard principale snellita rimuovendo la card backup duplicata sotto la ricerca (l'accesso rapido resta accanto alle Impostazioni nella barra superiore) e reso omogeneo il pulsante circolare solo-icona del Wallet rispetto al pulsante `+`.
+
+### Design Adattivo Multi-Formato (Smartphone, Landscape, Pieghevoli e Tablet)
+- Introdotto sistema adattivo basato su vincoli reali del contenitore (`VaultAdaptiveContainer` / `VaultAdaptiveSpec`) per classi `ULTRA_COMPACT` (`< 360dp`), `COMPACT` (`360–599dp`), `MEDIUM` (`600–839dp`) ed `EXPANDED` (`>= 840dp`), oltre alla gestione altezza compatta in *landscape* (`< 520dp`).
+- **Navigazione adattiva:** barra inferiore circolare sui display compatti (`< 600dp`) e **`VaultNavigationRail`** laterale su pieghevoli e tablet (`>= 600dp`) con accesso immediato a **Credenziali**, **Documenti**, **Wallet** e **Nuova credenziale**.
+- **Griglie e layout a due pannelli (*split-pane*):** griglie `LazyVerticalGrid` a `2–3` colonne per Credenziali, Wallet e Documenti sui tablet; sblocco e setup affiancati su tablet e *landscape*; viste a due colonne per Impostazioni, Backup/Server privati, Aggiornamenti e schede aggiunta/dettaglio di Credenziali, Wallet e Documenti.
+- **Ergonomia su schermi piccoli e dialoghi:** padding/spaziature scalate, tastierino PIN e griglia sequenza sempre cliccabili (`>= 48dp`), dialoghi modali con larghezza massima (`540dp`), altezza vincolata con scroll verticale, `imePadding()` per tastiera e gestione `displayCutout` su schermi edge-to-edge e visualizzatori a schermo intero.
+
 

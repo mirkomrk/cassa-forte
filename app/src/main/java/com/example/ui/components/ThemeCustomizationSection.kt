@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,6 +95,7 @@ fun ThemeCustomizationSection(
   onDuplicateSavedTheme: (SavedCustomTheme) -> Unit,
   onDeleteSavedTheme: (SavedCustomTheme) -> Unit,
   onResetFullPalette: () -> Unit,
+  onApplyCurrentTheme: () -> Unit = {},
   onExportCurrentTheme: () -> Unit = {},
   onImportTheme: () -> Unit = {},
   onExportSavedTheme: (SavedCustomTheme) -> Unit = {},
@@ -143,7 +145,12 @@ fun ThemeCustomizationSection(
                 ),
               modifier = Modifier.testTag("settings_theme_${pref.name}"),
             ) {
-              Text(text = label, style = MaterialTheme.typography.labelMedium)
+              Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
           }
         }
@@ -214,7 +221,12 @@ fun ThemeCustomizationSection(
                 ),
               modifier = Modifier.testTag("custom_theme_target_${if (isDark) "dark" else "light"}"),
             ) {
-              Text(text = label, style = MaterialTheme.typography.labelMedium)
+              Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
           }
         }
@@ -385,28 +397,66 @@ fun ThemeCustomizationSection(
         }
       }
 
-      // Save current custom theme button
-      Button(
-        onClick = onOpenSaveCustomTheme,
-        shape = RoundedCornerShape(12.dp),
-        colors =
-          ButtonDefaults.buttonColors(
-            containerColor = customColors.primaryButton,
-            contentColor = Color(ThemeContrastChecker.bestOnColorArgb(editedPalette.primaryButtonArgb)),
-          ),
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .testTag("custom_theme_save_button"),
+      // Save & Apply current custom theme buttons
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Icon(
-          imageVector = Icons.Outlined.BookmarkAdd,
-          contentDescription = null,
-          modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text = stringResource(R.string.custom_theme_save_button))
+        Button(
+          onClick = onOpenSaveCustomTheme,
+          shape = RoundedCornerShape(12.dp),
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = customColors.primaryButton,
+              contentColor = Color(ThemeContrastChecker.bestOnColorArgb(editedPalette.primaryButtonArgb)),
+            ),
+          modifier =
+            Modifier
+              .weight(1f)
+              .heightIn(min = 48.dp)
+              .testTag("custom_theme_save_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.BookmarkAdd,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text = stringResource(R.string.custom_theme_save_button),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+
+        OutlinedButton(
+          onClick = onApplyCurrentTheme,
+          shape = RoundedCornerShape(12.dp),
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+          border = BorderStroke(1.dp, customColors.border),
+          modifier =
+            Modifier
+              .weight(1f)
+              .heightIn(min = 48.dp)
+              .testTag("custom_theme_apply_current_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.Check,
+            contentDescription = null,
+            tint = customColors.icon,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text = stringResource(R.string.custom_theme_apply_button),
+            color = customColors.primaryText,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
       }
 
       // Deposit (Export) current theme & Import theme from file
@@ -417,6 +467,7 @@ fun ThemeCustomizationSection(
         OutlinedButton(
           onClick = onExportCurrentTheme,
           shape = RoundedCornerShape(12.dp),
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
           border = BorderStroke(1.dp, customColors.border),
           modifier =
             Modifier
@@ -443,6 +494,7 @@ fun ThemeCustomizationSection(
         OutlinedButton(
           onClick = onImportTheme,
           shape = RoundedCornerShape(12.dp),
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
           border = BorderStroke(1.dp, customColors.border),
           modifier =
             Modifier
@@ -550,27 +602,68 @@ fun ThemeCustomizationSection(
                   }
                 }
 
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                if (isActive) {
                   OutlinedButton(
                     onClick = { onApplySavedTheme(savedTheme.id) },
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, customColors.border),
+                    border = BorderStroke(1.dp, customColors.selectedButton),
                     modifier =
                       Modifier
+                        .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .weight(1f)
                         .testTag("saved_theme_apply_${savedTheme.id}"),
                   ) {
+                    Icon(
+                      imageVector = Icons.Outlined.Check,
+                      contentDescription = null,
+                      tint = customColors.icon,
+                      modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                       text = stringResource(R.string.custom_theme_apply_button),
                       color = customColors.primaryText,
-                      style = MaterialTheme.typography.labelMedium,
+                      style = MaterialTheme.typography.labelLarge,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
                     )
                   }
+                } else {
+                  Button(
+                    onClick = { onApplySavedTheme(savedTheme.id) },
+                    shape = RoundedCornerShape(10.dp),
+                    colors =
+                      ButtonDefaults.buttonColors(
+                        containerColor = customColors.primaryButton,
+                        contentColor =
+                          Color(ThemeContrastChecker.bestOnColorArgb(editedPalette.primaryButtonArgb)),
+                      ),
+                    modifier =
+                      Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("saved_theme_apply_${savedTheme.id}"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Outlined.Check,
+                      contentDescription = null,
+                      modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                      text = stringResource(R.string.custom_theme_apply_button),
+                      style = MaterialTheme.typography.labelLarge,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                }
+
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                   IconButton(
                     onClick = { onEditSavedTheme(savedTheme) },
                     modifier = Modifier.size(48.dp).testTag("saved_theme_edit_${savedTheme.id}"),

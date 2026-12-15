@@ -10,15 +10,20 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,6 +84,7 @@ import com.example.ui.components.PasswordStrengthBar
 import com.example.ui.components.VaultPrimaryButton
 import com.example.ui.components.VaultSubScreenTopBar
 import com.example.ui.components.VaultTonalButton
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultMonoTextStyle
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.AddCredentialUiState
@@ -172,20 +178,16 @@ fun AddCredentialScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding(),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .widthIn(max = 600.dp)
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .imePadding()
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      val formFieldsPane: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
           text =
             stringResource(
@@ -209,19 +211,6 @@ fun AddCredentialScreen(
             )
           }
         }
-
-        // Custom Icon Selector
-        CredentialIconSelectorSection(
-          serviceName = uiState.serviceName,
-          iconType = uiState.iconType,
-          iconSource = uiState.iconSource,
-          customIconPath = uiState.customIconPath,
-          iconLabel = uiState.iconLabel,
-          onSelectBuiltin = onBuiltinIconSelected,
-          onOpenIconPacksPicker = onOpenIconPacksSheet,
-          onOpenInstalledAppsPicker = onOpenInstalledAppsSheet,
-          onRemoveCustomIcon = onRemoveCustomIcon,
-        )
 
         // Main Form Card
         Surface(
@@ -395,8 +384,25 @@ fun AddCredentialScreen(
             )
           }
         }
+        }
+      }
 
-        // Category Selection
+      val metaAndActionsPane: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          // Custom Icon Selector
+          CredentialIconSelectorSection(
+            serviceName = uiState.serviceName,
+            iconType = uiState.iconType,
+            iconSource = uiState.iconSource,
+            customIconPath = uiState.customIconPath,
+            iconLabel = uiState.iconLabel,
+            onSelectBuiltin = onBuiltinIconSelected,
+            onOpenIconPacksPicker = onOpenIconPacksSheet,
+            onOpenInstalledAppsPicker = onOpenInstalledAppsSheet,
+            onRemoveCustomIcon = onRemoveCustomIcon,
+          )
+
+          // Category Selection
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
             text = stringResource(R.string.add_category_label),
@@ -491,8 +497,61 @@ fun AddCredentialScreen(
           onClick = onBack,
           modifier = Modifier.testTag("add_cancel_button"),
         )
+        }
+      }
 
-        Spacer(modifier = Modifier.height(12.dp))
+      Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+      ) {
+        if (spec.useTwoColumnLayout) {
+          Row(
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.wideContentMaxWidth)
+                .padding(horizontal = spec.horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+          ) {
+            Column(
+              modifier =
+                Modifier
+                  .weight(1.1f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+            ) {
+              formFieldsPane()
+            }
+            Column(
+              modifier =
+                Modifier
+                  .weight(0.9f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+            ) {
+              metaAndActionsPane()
+            }
+          }
+        } else {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.singleColumnMaxWidth)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+          ) {
+            formFieldsPane()
+            metaAndActionsPane()
+            Spacer(modifier = Modifier.height(12.dp))
+          }
+        }
       }
     }
   }

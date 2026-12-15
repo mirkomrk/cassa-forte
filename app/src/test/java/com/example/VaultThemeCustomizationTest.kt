@@ -419,6 +419,53 @@ class VaultThemeCustomizationTest {
       assertNotNull(ThemeTransferCodec.decodeImportPackage(savedExport.second))
     }
 
+  @Test
+  fun `SettingsViewModel applyCurrentCustomTheme and applySavedCustomTheme disable dynamic colors and apply palettes`() =
+    runTest(testDispatcher) {
+      val prefsRepo = InMemoryAppPreferencesRepository()
+      val authRepo =
+        VaultAuthRepository(
+          storage = com.example.data.security.InMemoryAuthStorage(),
+          pbkdf2Iterations = 1_000,
+        )
+      val sessionManager = VaultSessionManager(authRepository = authRepo)
+      val viewModel = SettingsViewModel(prefsRepo, authRepo, sessionManager)
+
+      val navy = ThemePresets.ALL.first { it.id == "navy" }
+      prefsRepo.setPalette(isDark = false, palette = navy.lightPalette)
+      prefsRepo.setPalette(isDark = true, palette = navy.darkPalette)
+      val saved = prefsRepo.saveCustomTheme("Blu Navy")!!
+
+      // Enable dynamic colors so custom theme is temporarily overridden
+      prefsRepo.setDynamicColorEnabled(true)
+      assertTrue(prefsRepo.dynamicColorEnabled.value)
+
+      // Tapping "Applica tema" on current generated theme disables dynamic color and emits snackbar
+      viewModel.applyCurrentCustomTheme()
+      advanceUntilIdle()
+      assertFalse(prefsRepo.dynamicColorEnabled.value)
+      assertEquals(navy.lightPalette, prefsRepo.lightPalette.value)
+      assertEquals(navy.darkPalette, prefsRepo.darkPalette.value)
+      assertEquals(
+        R.string.custom_theme_current_applied_snackbar,
+        viewModel.uiState.first { it.snackbarMessageRes != null }.snackbarMessageRes,
+      )
+      viewModel.consumeSnackbar()
+
+      // Switch to different palettes + dynamic color ON, then apply saved theme
+      prefsRepo.resetPaletteToDefault(isDark = false)
+      prefsRepo.setDynamicColorEnabled(true)
+      viewModel.applySavedCustomTheme(saved.id)
+      advanceUntilIdle()
+
+      assertFalse(prefsRepo.dynamicColorEnabled.value)
+      assertEquals(navy.lightPalette, prefsRepo.lightPalette.value)
+      assertEquals(navy.darkPalette, prefsRepo.darkPalette.value)
+      val state = viewModel.uiState.first { it.snackbarMessageRes != null }
+      assertEquals(R.string.custom_theme_applied_snackbar, state.snackbarMessageRes)
+      assertEquals("Blu Navy", state.snackbarMessageArg)
+    }
+
   private fun androidx.compose.ui.graphics.Color.toArgbLong(): Long {
     val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255).toLong()
     val r = (red * 255f + 0.5f).toInt().coerceIn(0, 255).toLong()

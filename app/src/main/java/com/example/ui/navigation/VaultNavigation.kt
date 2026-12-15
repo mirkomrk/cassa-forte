@@ -374,6 +374,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onExportSavedThemeJson = viewModel::exportSavedThemePackage,
         onImportThemeJson = viewModel::importCustomThemeFromJson,
         onThemeExportFeedback = viewModel::onThemeExportFeedback,
+        onApplyCurrentTheme = viewModel::applyCurrentCustomTheme,
         onOpenPasswordGenerator = { showStandalonePasswordGenerator = true },
       )
     }

@@ -6,11 +6,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -42,6 +47,7 @@ fun VaultDashboardTopBar(
   onOpenSettings: () -> Unit,
   modifier: Modifier = Modifier,
   onOpenPasswordGenerator: (() -> Unit)? = null,
+  showActions: Boolean = true,
 ) {
   val customColors = VaultThemeColors.current
 
@@ -50,6 +56,7 @@ fun VaultDashboardTopBar(
       modifier
         .fillMaxWidth()
         .statusBarsPadding()
+        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
         .padding(horizontal = 18.dp, vertical = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.SpaceBetween,
@@ -84,43 +91,45 @@ fun VaultDashboardTopBar(
       }
     }
 
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-      if (onOpenPasswordGenerator != null) {
+    if (showActions) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        if (onOpenPasswordGenerator != null) {
+          IconButton(
+            onClick = onOpenPasswordGenerator,
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("top_password_generator_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.AutoAwesome,
+              contentDescription = stringResource(R.string.cd_password_generator),
+              tint = customColors.icon,
+            )
+          }
+        }
+
         IconButton(
-          onClick = onOpenPasswordGenerator,
-          modifier = Modifier.minimumInteractiveComponentSize().testTag("top_password_generator_button"),
+          onClick = onOpenBackup,
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("top_backup_button"),
         ) {
           Icon(
-            imageVector = Icons.Outlined.AutoAwesome,
-            contentDescription = stringResource(R.string.cd_password_generator),
+            imageVector = Icons.Outlined.CloudSync,
+            contentDescription = stringResource(R.string.cd_backup_quick),
             tint = customColors.icon,
           )
         }
-      }
 
-      IconButton(
-        onClick = onOpenBackup,
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("top_backup_button"),
-      ) {
-        Icon(
-          imageVector = Icons.Outlined.CloudSync,
-          contentDescription = stringResource(R.string.cd_backup_quick),
-          tint = customColors.icon,
-        )
-      }
-
-      IconButton(
-        onClick = onOpenSettings,
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("top_settings_button"),
-      ) {
-        Icon(
-          imageVector = Icons.Outlined.Settings,
-          contentDescription = stringResource(R.string.cd_settings),
-          tint = customColors.icon,
-        )
+        IconButton(
+          onClick = onOpenSettings,
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("top_settings_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.Settings,
+            contentDescription = stringResource(R.string.cd_settings),
+            tint = customColors.icon,
+          )
+        }
       }
     }
   }
@@ -144,6 +153,7 @@ fun VaultSubScreenTopBar(
         Modifier
           .fillMaxWidth()
           .statusBarsPadding()
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
           .padding(horizontal = 12.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {

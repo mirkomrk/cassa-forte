@@ -13,18 +13,24 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -82,6 +88,7 @@ import com.example.ui.components.documents.documentTypeIcon
 import com.example.ui.components.documents.formatItalianDate
 import com.example.ui.components.documents.rememberSafePdfPickerLauncher
 import com.example.ui.components.rememberSafeImagePickerLauncher
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.AddEditDocumentUiState
 import kotlinx.coroutines.launch
@@ -182,233 +189,224 @@ fun AddEditDocumentScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .widthIn(max = 600.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-            .navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
-        if (uiState.isBusyAttachment) {
-          LinearProgressIndicator(
-            color = customColors.primaryButton,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
-          )
-        }
-
-        // Document Type Chips
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(
-            text = stringResource(R.string.doc_type_label),
-            style = MaterialTheme.typography.titleSmall,
-            color = customColors.primaryText,
-          )
-          Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            DocumentType.entries.forEach { docType ->
-              val selected = uiState.type == docType
-              FilterChip(
-                selected = selected,
-                onClick = { onTypeSelected(docType) },
-                leadingIcon = {
-                  Icon(
-                    imageVector = documentTypeIcon(docType),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                  )
-                },
-                label = {
-                  Text(
-                    text = stringResource(docType.labelRes),
-                    style = MaterialTheme.typography.labelMedium,
-                  )
-                },
-                shape = RoundedCornerShape(10.dp),
-                colors =
-                  FilterChipDefaults.filterChipColors(
-                    containerColor = customColors.surface,
-                    labelColor = customColors.primaryText,
-                    iconColor = customColors.icon,
-                    selectedContainerColor = customColors.selectedButton,
-                    selectedLabelColor = customColors.selectedButtonText,
-                    selectedLeadingIconColor = customColors.selectedButtonText,
-                  ),
-                border =
-                  FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = selected,
-                    borderColor = customColors.border,
-                    selectedBorderColor = customColors.primaryButton,
-                  ),
-                modifier = Modifier.testTag("doc_type_chip_${docType.name.lowercase()}"),
-              )
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .imePadding()
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      val fieldsPane: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing)) {
+          // Document Type Chips
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+              text = stringResource(R.string.doc_type_label),
+              style = MaterialTheme.typography.titleSmall,
+              color = customColors.primaryText,
+            )
+            Row(
+              modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              DocumentType.entries.forEach { docType ->
+                val selected = uiState.type == docType
+                FilterChip(
+                  selected = selected,
+                  onClick = { onTypeSelected(docType) },
+                  leadingIcon = {
+                    Icon(
+                      imageVector = documentTypeIcon(docType),
+                      contentDescription = null,
+                      modifier = Modifier.size(16.dp),
+                    )
+                  },
+                  label = {
+                    Text(
+                      text = stringResource(docType.labelRes),
+                      style = MaterialTheme.typography.labelMedium,
+                    )
+                  },
+                  shape = RoundedCornerShape(10.dp),
+                  colors =
+                    FilterChipDefaults.filterChipColors(
+                      containerColor = customColors.surface,
+                      labelColor = customColors.primaryText,
+                      iconColor = customColors.icon,
+                      selectedContainerColor = customColors.selectedButton,
+                      selectedLabelColor = customColors.selectedButtonText,
+                      selectedLeadingIconColor = customColors.selectedButtonText,
+                    ),
+                  border =
+                    FilterChipDefaults.filterChipBorder(
+                      enabled = true,
+                      selected = selected,
+                      borderColor = customColors.border,
+                      selectedBorderColor = customColors.primaryButton,
+                    ),
+                  modifier = Modifier.testTag("doc_type_chip_${docType.name.lowercase()}"),
+                )
+              }
             }
           }
-        }
 
-        if (uiState.type == DocumentType.CUSTOM) {
+          if (uiState.type == DocumentType.CUSTOM) {
+            OutlinedTextField(
+              value = uiState.customTypeName,
+              onValueChange = onCustomTypeNameChange,
+              label = { Text(stringResource(R.string.doc_custom_type_label)) },
+              placeholder = { Text(stringResource(R.string.doc_custom_type_placeholder)) },
+              isError = uiState.showCustomTypeError,
+              supportingText =
+                if (uiState.showCustomTypeError) {
+                  { Text(stringResource(R.string.doc_custom_type_error)) }
+                } else null,
+              singleLine = true,
+              shape = RoundedCornerShape(12.dp),
+              colors = fieldColors,
+              modifier = Modifier.fillMaxWidth().testTag("doc_custom_type_input"),
+            )
+          }
+
           OutlinedTextField(
-            value = uiState.customTypeName,
-            onValueChange = onCustomTypeNameChange,
-            label = { Text(stringResource(R.string.doc_custom_type_label)) },
-            placeholder = { Text(stringResource(R.string.doc_custom_type_placeholder)) },
-            isError = uiState.showCustomTypeError,
+            value = uiState.name,
+            onValueChange = onNameChange,
+            label = { Text(stringResource(R.string.doc_name_label)) },
+            placeholder = { Text(stringResource(R.string.doc_name_placeholder)) },
+            isError = uiState.showNameError,
             supportingText =
-              if (uiState.showCustomTypeError) {
-                { Text(stringResource(R.string.doc_custom_type_error)) }
+              if (uiState.showNameError) {
+                { Text(stringResource(R.string.doc_name_error)) }
               } else null,
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
             colors = fieldColors,
-            modifier = Modifier.fillMaxWidth().testTag("doc_custom_type_input"),
+            modifier = Modifier.fillMaxWidth().testTag("doc_name_input"),
           )
-        }
 
-        OutlinedTextField(
-          value = uiState.name,
-          onValueChange = onNameChange,
-          label = { Text(stringResource(R.string.doc_name_label)) },
-          placeholder = { Text(stringResource(R.string.doc_name_placeholder)) },
-          isError = uiState.showNameError,
-          supportingText =
-            if (uiState.showNameError) {
-              { Text(stringResource(R.string.doc_name_error)) }
-            } else null,
-          singleLine = true,
-          shape = RoundedCornerShape(12.dp),
-          colors = fieldColors,
-          modifier = Modifier.fillMaxWidth().testTag("doc_name_input"),
-        )
-
-        OutlinedTextField(
-          value = uiState.holderName,
-          onValueChange = onHolderNameChange,
-          label = { Text(stringResource(R.string.doc_holder_label)) },
-          placeholder = { Text(stringResource(R.string.doc_holder_placeholder)) },
-          singleLine = true,
-          shape = RoundedCornerShape(12.dp),
-          colors = fieldColors,
-          modifier = Modifier.fillMaxWidth().testTag("doc_holder_input"),
-        )
-
-        OutlinedTextField(
-          value = uiState.documentNumber,
-          onValueChange = onDocumentNumberChange,
-          label = { Text(stringResource(R.string.doc_number_label)) },
-          placeholder = { Text(stringResource(R.string.doc_number_placeholder)) },
-          singleLine = true,
-          shape = RoundedCornerShape(12.dp),
-          colors = fieldColors,
-          modifier = Modifier.fillMaxWidth().testTag("doc_number_input"),
-        )
-
-        OutlinedTextField(
-          value = uiState.issuingAuthority,
-          onValueChange = onAuthorityChange,
-          label = { Text(stringResource(R.string.doc_authority_label)) },
-          placeholder = { Text(stringResource(R.string.doc_authority_placeholder)) },
-          singleLine = true,
-          shape = RoundedCornerShape(12.dp),
-          colors = fieldColors,
-          modifier = Modifier.fillMaxWidth().testTag("doc_authority_input"),
-        )
-
-        // Issue & Expiry Dates
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          DocumentDateSelectorCard(
-            label = stringResource(R.string.doc_issue_date_label),
-            dateMillis = uiState.issueDateMillis,
-            onClick = { dateTarget = DocumentDateTarget.ISSUE },
-            onClear = { onIssueDateSelected(null) },
-            modifier = Modifier.weight(1f).testTag("doc_issue_date_btn"),
+          OutlinedTextField(
+            value = uiState.holderName,
+            onValueChange = onHolderNameChange,
+            label = { Text(stringResource(R.string.doc_holder_label)) },
+            placeholder = { Text(stringResource(R.string.doc_holder_placeholder)) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth().testTag("doc_holder_input"),
           )
-          DocumentDateSelectorCard(
-            label = stringResource(R.string.doc_expiry_date_label),
-            dateMillis = uiState.expiryDateMillis,
-            onClick = { dateTarget = DocumentDateTarget.EXPIRY },
-            onClear = { onExpiryDateSelected(null) },
-            modifier = Modifier.weight(1f).testTag("doc_expiry_date_btn"),
-          )
-        }
 
-        // 1-month-before renewal notification toggle
-        val hasExpiryDate = uiState.expiryDateMillis != null
-        Surface(
-          shape = RoundedCornerShape(14.dp),
-          color = customColors.surface,
-          border = BorderStroke(1.dp, customColors.border),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
+          OutlinedTextField(
+            value = uiState.documentNumber,
+            onValueChange = onDocumentNumberChange,
+            label = { Text(stringResource(R.string.doc_number_label)) },
+            placeholder = { Text(stringResource(R.string.doc_number_placeholder)) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth().testTag("doc_number_input"),
+          )
+
+          OutlinedTextField(
+            value = uiState.issuingAuthority,
+            onValueChange = onAuthorityChange,
+            label = { Text(stringResource(R.string.doc_authority_label)) },
+            placeholder = { Text(stringResource(R.string.doc_authority_placeholder)) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth().testTag("doc_authority_input"),
+          )
+
+          // Issue & Expiry Dates
           Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (spec.isUltraCompactWidth) 8.dp else 10.dp),
           ) {
-            Icon(
-              imageVector = Icons.Outlined.NotificationsActive,
-              contentDescription = null,
-              tint = if (hasExpiryDate) customColors.icon else customColors.secondaryText,
-              modifier = Modifier.size(22.dp),
+            DocumentDateSelectorCard(
+              label = stringResource(R.string.doc_issue_date_label),
+              dateMillis = uiState.issueDateMillis,
+              onClick = { dateTarget = DocumentDateTarget.ISSUE },
+              onClear = { onIssueDateSelected(null) },
+              modifier = Modifier.weight(1f).testTag("doc_issue_date_btn"),
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(
-              modifier = Modifier.weight(1f),
-              verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-              Text(
-                text = stringResource(R.string.doc_notify_one_month_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = if (hasExpiryDate) customColors.primaryText else customColors.secondaryText,
-              )
-              Text(
-                text =
-                  stringResource(
-                    if (hasExpiryDate) R.string.doc_notify_one_month_desc
-                    else R.string.doc_notify_requires_expiry
-                  ),
-                style = MaterialTheme.typography.bodySmall,
-                color = customColors.secondaryText,
-              )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Switch(
-              checked = uiState.notifyOneMonthBefore && hasExpiryDate,
-              enabled = hasExpiryDate,
-              onCheckedChange = { enable ->
-                if (!enable) {
-                  onNotifyOneMonthBeforeChanged(false)
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                  val granted =
-                    ContextCompat.checkSelfPermission(
-                      context,
-                      Manifest.permission.POST_NOTIFICATIONS,
-                    ) == PackageManager.PERMISSION_GRANTED
-                  if (granted) {
-                    onNotifyOneMonthBeforeChanged(true)
-                  } else {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                  }
-                } else {
-                  onNotifyOneMonthBeforeChanged(true)
-                }
-              },
-              modifier = Modifier.testTag("doc_notify_one_month_switch"),
+            DocumentDateSelectorCard(
+              label = stringResource(R.string.doc_expiry_date_label),
+              dateMillis = uiState.expiryDateMillis,
+              onClick = { dateTarget = DocumentDateTarget.EXPIRY },
+              onClear = { onExpiryDateSelected(null) },
+              modifier = Modifier.weight(1f).testTag("doc_expiry_date_btn"),
             )
           }
-        }
 
-        // Front Image Card
+          // 1-month-before renewal notification toggle
+          val hasExpiryDate = uiState.expiryDateMillis != null
+          Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = customColors.surface,
+            border = BorderStroke(1.dp, customColors.border),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.NotificationsActive,
+                contentDescription = null,
+                tint = if (hasExpiryDate) customColors.icon else customColors.secondaryText,
+                modifier = Modifier.size(22.dp),
+              )
+              Spacer(modifier = Modifier.width(12.dp))
+              Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+              ) {
+                Text(
+                  text = stringResource(R.string.doc_notify_one_month_title),
+                  style = MaterialTheme.typography.titleSmall,
+                  color = if (hasExpiryDate) customColors.primaryText else customColors.secondaryText,
+                )
+                Text(
+                  text =
+                    stringResource(
+                      if (hasExpiryDate) R.string.doc_notify_one_month_desc
+                      else R.string.doc_notify_requires_expiry
+                    ),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = customColors.secondaryText,
+                )
+              }
+              Spacer(modifier = Modifier.width(10.dp))
+              Switch(
+                checked = uiState.notifyOneMonthBefore && hasExpiryDate,
+                enabled = hasExpiryDate,
+                onCheckedChange = { enable ->
+                  if (!enable) {
+                    onNotifyOneMonthBeforeChanged(false)
+                  } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val granted =
+                      ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                      ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                      onNotifyOneMonthBeforeChanged(true)
+                    } else {
+                      notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                  } else {
+                    onNotifyOneMonthBeforeChanged(true)
+                  }
+                },
+                modifier = Modifier.testTag("doc_notify_one_month_switch"),
+              )
+            }
+          }
+        }
+      }
+
+      val frontAttachmentSection: @Composable () -> Unit = {
         DocumentImageAttachmentCard(
           title = stringResource(R.string.doc_front_section_title),
           hasAttachment = uiState.frontImagePath.isNotBlank(),
@@ -418,8 +416,9 @@ fun AddEditDocumentScreen(
           onRemoveClick = onRemoveFrontImage,
           testTagPrefix = "doc_front",
         )
+      }
 
-        // Back Image Card
+      val backAttachmentSection: @Composable () -> Unit = {
         DocumentImageAttachmentCard(
           title = stringResource(R.string.doc_back_section_title),
           hasAttachment = uiState.backImagePath.isNotBlank(),
@@ -429,38 +428,117 @@ fun AddEditDocumentScreen(
           onRemoveClick = onRemoveBackImage,
           testTagPrefix = "doc_back",
         )
+      }
 
-        // PDF Card
+      val pdfAttachmentSection: @Composable () -> Unit = {
         DocumentPdfAttachmentCard(
           hasPdf = uiState.pdfPath.isNotBlank(),
           pdfFileName = uiState.pdfFileName,
           onPickPdfClick = launchPdfPicker,
           onRemoveClick = onRemovePdf,
         )
+      }
 
-        OutlinedTextField(
-          value = uiState.notes,
-          onValueChange = onNotesChange,
-          label = { Text(stringResource(R.string.doc_notes_label)) },
-          placeholder = { Text(stringResource(R.string.doc_notes_placeholder)) },
-          minLines = 3,
-          maxLines = 5,
-          shape = RoundedCornerShape(12.dp),
-          colors = fieldColors,
-          modifier = Modifier.fillMaxWidth().testTag("doc_notes_input"),
-        )
+      val notesAndSaveSection: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing)) {
+          OutlinedTextField(
+            value = uiState.notes,
+            onValueChange = onNotesChange,
+            label = { Text(stringResource(R.string.doc_notes_label)) },
+            placeholder = { Text(stringResource(R.string.doc_notes_placeholder)) },
+            minLines = 3,
+            maxLines = 5,
+            shape = RoundedCornerShape(12.dp),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth().testTag("doc_notes_input"),
+          )
 
-        VaultPrimaryButton(
-          text =
-            stringResource(
-              if (uiState.isEditMode) R.string.doc_update_button else R.string.doc_save_button
-            ),
-          onClick = onSaveClick,
-          enabled = !uiState.isSaving && !uiState.isBusyAttachment,
-          modifier = Modifier.testTag("doc_save_button"),
-        )
+          VaultPrimaryButton(
+            text =
+              stringResource(
+                if (uiState.isEditMode) R.string.doc_update_button else R.string.doc_save_button
+              ),
+            onClick = onSaveClick,
+            enabled = !uiState.isSaving && !uiState.isBusyAttachment,
+            modifier = Modifier.testTag("doc_save_button"),
+          )
+        }
+      }
 
-        Spacer(modifier = Modifier.height(16.dp))
+      if (spec.useTwoColumnLayout) {
+        Box(
+          modifier = Modifier.fillMaxSize(),
+          contentAlignment = Alignment.TopCenter,
+        ) {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .widthIn(max = spec.wideContentMaxWidth)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+          ) {
+            if (uiState.isBusyAttachment) {
+              LinearProgressIndicator(
+                color = customColors.primaryButton,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
+              )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+              verticalAlignment = Alignment.Top,
+            ) {
+              Column(
+                modifier = Modifier.weight(1.05f),
+                verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+              ) {
+                fieldsPane()
+                notesAndSaveSection()
+              }
+              Column(
+                modifier = Modifier.weight(0.95f),
+                verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+              ) {
+                frontAttachmentSection()
+                backAttachmentSection()
+                pdfAttachmentSection()
+              }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+          }
+        }
+      } else {
+        Box(
+          modifier = Modifier.fillMaxSize(),
+          contentAlignment = Alignment.TopCenter,
+        ) {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .widthIn(max = spec.singleColumnMaxWidth)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+          ) {
+            if (uiState.isBusyAttachment) {
+              LinearProgressIndicator(
+                color = customColors.primaryButton,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
+              )
+            }
+            fieldsPane()
+            frontAttachmentSection()
+            backAttachmentSection()
+            pdfAttachmentSection()
+            notesAndSaveSection()
+            Spacer(modifier = Modifier.height(16.dp))
+          }
+        }
       }
     }
   }
@@ -621,6 +699,7 @@ private fun DocumentImageAttachmentCard(
         OutlinedButton(
           onClick = onCameraClick,
           shape = RoundedCornerShape(10.dp),
+          contentPadding = PaddingValues(horizontal = 8.dp),
           border = BorderStroke(1.dp, customColors.border),
           modifier = Modifier.weight(1f).height(48.dp).testTag("${testTagPrefix}_camera_btn"),
         ) {
@@ -635,12 +714,14 @@ private fun DocumentImageAttachmentCard(
             text = stringResource(R.string.doc_action_camera),
             color = customColors.primaryText,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
 
         OutlinedButton(
           onClick = onGalleryClick,
           shape = RoundedCornerShape(10.dp),
+          contentPadding = PaddingValues(horizontal = 8.dp),
           border = BorderStroke(1.dp, customColors.border),
           modifier = Modifier.weight(1f).height(48.dp).testTag("${testTagPrefix}_gallery_btn"),
         ) {
@@ -655,6 +736,7 @@ private fun DocumentImageAttachmentCard(
             text = stringResource(R.string.doc_action_gallery),
             color = customColors.primaryText,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
 
@@ -752,6 +834,7 @@ private fun DocumentPdfAttachmentCard(
       OutlinedButton(
         onClick = onPickPdfClick,
         shape = RoundedCornerShape(10.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp),
         border = BorderStroke(1.dp, customColors.border),
         modifier = Modifier.fillMaxWidth().height(48.dp).testTag("doc_pdf_pick_btn"),
       ) {
@@ -768,6 +851,8 @@ private fun DocumentPdfAttachmentCard(
               if (hasPdf) R.string.doc_action_replace else R.string.doc_action_pick_pdf
             ),
           color = customColors.primaryText,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
       }
     }

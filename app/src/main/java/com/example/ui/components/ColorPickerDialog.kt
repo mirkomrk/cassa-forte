@@ -14,12 +14,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -53,10 +58,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.model.CustomThemePalette
 import com.example.model.ThemeColorSlot
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import kotlin.math.roundToInt
 
@@ -85,44 +92,63 @@ fun ColorPickerDialog(
       ThemeContrastChecker.warningForSlot(slot, selectedArgb, currentPalette)
     }
 
-  Dialog(onDismissRequest = onDismiss) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier = Modifier.fillMaxWidth().testTag("color_picker_dialog"),
-    ) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+  Dialog(
+    onDismissRequest = onDismiss,
+    properties =
+      DialogProperties(
+        usePlatformDefaultWidth = false,
+        securePolicy = VaultScreenSecurity.dialogSecurePolicy,
+      ),
+  ) {
+    VaultAdaptiveContainer { spec ->
+      Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = customColors.surface,
+        border = BorderStroke(1.dp, customColors.border),
+        modifier =
+          Modifier
+            .widthIn(max = spec.dialogMaxWidth)
+            .heightIn(max = (spec.maxHeight * 0.92f).coerceAtLeast(320.dp))
+            .fillMaxWidth()
+            .imePadding()
+            .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 18.dp, vertical = 12.dp)
+            .testTag("color_picker_dialog"),
       ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          Text(
-            text = stringResource(R.string.color_picker_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = customColors.primaryText,
-          )
-          Text(
-            text = stringResource(slot.labelRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = customColors.secondaryText,
-          )
-        }
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState())
+              .padding(if (spec.isUltraCompactWidth) 16.dp else 20.dp),
+          verticalArrangement = Arrangement.spacedBy(if (spec.isShortHeight) 10.dp else 14.dp),
+        ) {
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+              text = stringResource(R.string.color_picker_title),
+              style = MaterialTheme.typography.titleLarge,
+              color = customColors.primaryText,
+            )
+            Text(
+              text = stringResource(slot.labelRes),
+              style = MaterialTheme.typography.bodySmall,
+              color = customColors.secondaryText,
+            )
+          }
 
-        // 2D Saturation / Value palette
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text(
-            text = stringResource(R.string.color_picker_sv_label),
-            style = MaterialTheme.typography.labelMedium,
-            color = customColors.secondaryText,
-          )
-          Box(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .height(172.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, customColors.border, RoundedCornerShape(12.dp))
+          // 2D Saturation / Value palette
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+              text = stringResource(R.string.color_picker_sv_label),
+              style = MaterialTheme.typography.labelMedium,
+              color = customColors.secondaryText,
+            )
+            Box(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .height(if (spec.isShortHeight) 130.dp else 172.dp)
+                  .clip(RoundedCornerShape(12.dp))
+                  .border(1.dp, customColors.border, RoundedCornerShape(12.dp))
                 .pointerInput(Unit) {
                   detectTapGestures { offset ->
                     val w = size.width.toFloat().coerceAtLeast(1f)
@@ -387,20 +413,21 @@ fun ColorPickerDialog(
             Text(stringResource(R.string.add_cancel_button), color = customColors.secondaryText)
           }
           Spacer(modifier = Modifier.width(8.dp))
-          Button(
-            onClick = {
-              onApply(selectedArgb)
-              onDismiss()
-            },
-            shape = RoundedCornerShape(12.dp),
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = customColors.primaryButton,
-                contentColor = Color(ThemeContrastChecker.bestOnColorArgb(selectedArgb.takeIf { slot == ThemeColorSlot.PRIMARY_BUTTON } ?: currentPalette.primaryButtonArgb)),
-              ),
-            modifier = Modifier.height(48.dp).testTag("color_picker_apply"),
-          ) {
-            Text(stringResource(R.string.color_picker_apply))
+            Button(
+              onClick = {
+                onApply(selectedArgb)
+                onDismiss()
+              },
+              shape = RoundedCornerShape(12.dp),
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor = customColors.primaryButton,
+                  contentColor = Color(ThemeContrastChecker.bestOnColorArgb(selectedArgb.takeIf { slot == ThemeColorSlot.PRIMARY_BUTTON } ?: currentPalette.primaryButtonArgb)),
+                ),
+              modifier = Modifier.height(48.dp).testTag("color_picker_apply"),
+            ) {
+              Text(stringResource(R.string.color_picker_apply))
+            }
           }
         }
       }

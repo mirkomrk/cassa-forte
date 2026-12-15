@@ -13,15 +13,22 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,6 +74,7 @@ import com.example.ui.components.VaultSubScreenTopBar
 import com.example.ui.components.wallet.WalletStoreLogoBadge
 import com.example.ui.components.wallet.walletCategoryIcon
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.WalletListFilter
 import com.example.ui.viewmodel.WalletListUiState
@@ -134,6 +142,8 @@ fun WalletListScreen(
                   ),
                 style = MaterialTheme.typography.labelMedium,
                 color = customColors.primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
           }
@@ -146,6 +156,7 @@ fun WalletListScreen(
         modifier =
           Modifier
             .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End))
             .padding(bottom = 8.dp)
             .height(54.dp)
             .testTag("wallet_add_fab"),
@@ -163,18 +174,25 @@ fun WalletListScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .widthIn(max = 600.dp)
-            .padding(horizontal = 20.dp),
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
       ) {
-        Spacer(modifier = Modifier.height(6.dp))
+        Column(
+          modifier =
+            Modifier
+              .fillMaxSize()
+              .widthIn(max = if (spec.useNavigationRail) spec.wideContentMaxWidth else spec.singleColumnMaxWidth)
+              .padding(horizontal = spec.horizontalPadding),
+        ) {
+          Spacer(modifier = Modifier.height(6.dp))
 
         VaultSearchBar(
           query = uiState.searchQuery,
@@ -261,6 +279,25 @@ fun WalletListScreen(
               )
             }
           }
+        } else if (spec.gridColumns > 1) {
+          LazyVerticalGrid(
+            columns = GridCells.Fixed(spec.gridColumns),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 2.dp, bottom = 96.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            gridItems(
+              items = uiState.cards,
+              key = { it.id },
+            ) { card ->
+              WalletCardRow(
+                card = card,
+                onClick = { onCardClick(card.id) },
+                onToggleFavorite = { onToggleFavorite(card.id) },
+              )
+            }
+          }
         } else {
           LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -279,6 +316,7 @@ fun WalletListScreen(
             }
           }
         }
+      }
       }
     }
   }

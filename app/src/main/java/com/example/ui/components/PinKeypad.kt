@@ -113,6 +113,7 @@ fun PinKeypad(
   enabled: Boolean = true,
   buttonSize: Dp = 66.dp,
   rowSpacing: Dp = 14.dp,
+  columnSpacing: Dp = 22.dp,
 ) {
   val rows =
     listOf(
@@ -128,7 +129,7 @@ fun PinKeypad(
   ) {
     rows.forEach { rowDigits ->
       Row(
-        horizontalArrangement = Arrangement.spacedBy(22.dp),
+        horizontalArrangement = Arrangement.spacedBy(columnSpacing),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         rowDigits.forEach { digit ->
@@ -143,7 +144,7 @@ fun PinKeypad(
     }
 
     Row(
-      horizontalArrangement = Arrangement.spacedBy(22.dp),
+      horizontalArrangement = Arrangement.spacedBy(columnSpacing),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       ActionKeyButton(

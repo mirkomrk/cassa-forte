@@ -9,15 +9,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -76,6 +81,7 @@ import com.example.ui.components.IconPackPickerSheet
 import com.example.ui.components.InstalledAppsPickerSheet
 import com.example.ui.components.ServiceIconBadge
 import com.example.ui.components.VaultSubScreenTopBar
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultMonoTextStyle
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.CredentialDetailUiState
@@ -176,10 +182,17 @@ fun CredentialDetailScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
-      contentAlignment = Alignment.TopCenter,
-    ) {
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+      ) {
       when (uiState) {
         CredentialDetailUiState.NotFound -> {
           Box(
@@ -298,16 +311,7 @@ fun CredentialDetailScreen(
             )
           }
 
-          Column(
-            modifier =
-              Modifier
-                .fillMaxSize()
-                .widthIn(max = 600.dp)
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-          ) {
+          val headerCard: @Composable () -> Unit = {
             // Minimalist Service Header Card
             Surface(
               shape = RoundedCornerShape(16.dp),
@@ -363,7 +367,9 @@ fun CredentialDetailScreen(
                 }
               }
             }
+          }
 
+          val credentialsCard: @Composable () -> Unit = {
             // Credentials Card (Username, optional Email, Password)
             Surface(
               shape = RoundedCornerShape(16.dp),
@@ -479,7 +485,10 @@ fun CredentialDetailScreen(
                 }
               }
             }
+          }
 
+          val optionalAndDeleteContent: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // Optional Website & Notes Card
             if (credential.website.isNotBlank() || credential.notes.isNotBlank()) {
               Surface(
@@ -547,8 +556,62 @@ fun CredentialDetailScreen(
                 style = MaterialTheme.typography.labelLarge,
               )
             }
+            }
+          }
+
+          if (spec.useTwoColumnLayout) {
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxSize()
+                  .widthIn(max = spec.wideContentMaxWidth)
+                  .padding(horizontal = spec.horizontalPadding),
+              horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+              Column(
+                modifier =
+                  Modifier
+                    .weight(0.9f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(vertical = spec.verticalPadding),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+              ) {
+                headerCard()
+                optionalAndDeleteContent()
+              }
+              Column(
+                modifier =
+                  Modifier
+                    .weight(1.1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(vertical = spec.verticalPadding),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+              ) {
+                credentialsCard()
+              }
+            }
+          } else {
+            Column(
+              modifier =
+                Modifier
+                  .fillMaxSize()
+                  .widthIn(max = spec.singleColumnMaxWidth)
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+              verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+              headerCard()
+              credentialsCard()
+              optionalAndDeleteContent()
+            }
           }
         }
+      }
       }
     }
   }

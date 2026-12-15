@@ -8,18 +8,25 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -96,6 +103,7 @@ import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.components.VaultSubScreenTopBar
 import com.example.ui.components.VaultTonalButton
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.BackupDialogMode
 import com.example.ui.viewmodel.BackupUiState
@@ -230,20 +238,15 @@ fun BackupRestoreScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .widthIn(max = 600.dp)
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      val primaryColumnContent: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Minimalist Header Summary Card
         Surface(
           shape = RoundedCornerShape(16.dp),
@@ -400,6 +403,49 @@ fun BackupRestoreScreen(
           }
         }
 
+        // Periodic Reminder Toggle
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = customColors.surface,
+          border = BorderStroke(1.dp, customColors.border),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.NotificationsActive,
+              contentDescription = null,
+              tint = customColors.icon,
+              modifier = Modifier.size(22.dp),
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(
+                text = stringResource(R.string.backup_auto_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = customColors.primaryText,
+              )
+              Text(
+                text = stringResource(R.string.backup_auto_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = customColors.secondaryText,
+              )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Switch(
+              checked = uiState.periodicReminderEnabled,
+              onCheckedChange = onPeriodicReminderChanged,
+              modifier = Modifier.testTag("backup_reminder_switch"),
+            )
+          }
+        }
+        }
+      }
+
+      val secondaryColumnContent: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Private Server (Nextcloud / local WebDAV) Backup Card
         Surface(
           shape = RoundedCornerShape(16.dp),
@@ -554,47 +600,61 @@ fun BackupRestoreScreen(
             )
           }
         }
+        }
+      }
 
-        // Periodic Reminder Toggle
-        Surface(
-          shape = RoundedCornerShape(14.dp),
-          color = customColors.surface,
-          border = BorderStroke(1.dp, customColors.border),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
+      Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+      ) {
+        if (spec.useExpandedSplitPane) {
           Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.wideContentMaxWidth)
+                .padding(horizontal = spec.horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
           ) {
-            Icon(
-              imageVector = Icons.Outlined.NotificationsActive,
-              contentDescription = null,
-              tint = customColors.icon,
-              modifier = Modifier.size(22.dp),
-            )
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-              Text(
-                text = stringResource(R.string.backup_auto_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = customColors.primaryText,
-              )
-              Text(
-                text = stringResource(R.string.backup_auto_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = customColors.secondaryText,
-              )
+            Column(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+            ) {
+              primaryColumnContent()
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Switch(
-              checked = uiState.periodicReminderEnabled,
-              onCheckedChange = onPeriodicReminderChanged,
-              modifier = Modifier.testTag("backup_reminder_switch"),
-            )
+            Column(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .fillMaxHeight()
+                  .verticalScroll(rememberScrollState())
+                  .navigationBarsPadding()
+                  .padding(vertical = spec.verticalPadding),
+            ) {
+              secondaryColumnContent()
+            }
+          }
+        } else {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = spec.singleColumnMaxWidth)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+          ) {
+            primaryColumnContent()
+            secondaryColumnContent()
+            Spacer(modifier = Modifier.height(8.dp))
           }
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
       }
     }
   }
@@ -852,6 +912,7 @@ private fun PrivateServerItemCard(
           enabled = !anyBusy,
           shape = RoundedCornerShape(12.dp),
           border = BorderStroke(1.dp, customColors.border),
+          contentPadding = PaddingValues(horizontal = 10.dp),
           modifier =
             Modifier.weight(1f).heightIn(min = 48.dp).testTag("server_send_existing_${server.id}"),
         ) {
@@ -874,6 +935,7 @@ private fun PrivateServerItemCard(
           enabled = !anyBusy,
           shape = RoundedCornerShape(12.dp),
           border = BorderStroke(1.dp, customColors.border),
+          contentPadding = PaddingValues(horizontal = 10.dp),
           modifier =
             Modifier.weight(1f).heightIn(min = 48.dp).testTag("server_restore_${server.id}"),
         ) {
@@ -918,20 +980,28 @@ private fun BackupPassphraseDialog(
         securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 20.dp)
-          .testTag("backup_passphrase_dialog"),
-    ) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
+    VaultAdaptiveContainer(modifier = Modifier.fillMaxWidth().imePadding()) { dialogSpec ->
+      Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Surface(
+          shape = RoundedCornerShape(18.dp),
+          color = customColors.surface,
+          border = BorderStroke(1.dp, customColors.border),
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .widthIn(max = dialogSpec.dialogMaxWidth)
+              .heightIn(max = (dialogSpec.maxHeight * 0.92f).coerceAtLeast(300.dp))
+              .padding(horizontal = if (dialogSpec.isUltraCompactWidth) 12.dp else 16.dp)
+              .testTag("backup_passphrase_dialog"),
+        ) {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(if (dialogSpec.isUltraCompactWidth) 16.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
         Text(
           text =
             stringResource(
@@ -1053,6 +1123,8 @@ private fun BackupPassphraseDialog(
                   else R.string.backup_restore_button,
                 ),
             )
+          }
+        }
           }
         }
       }

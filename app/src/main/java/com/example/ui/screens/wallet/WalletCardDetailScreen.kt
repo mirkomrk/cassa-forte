@@ -9,18 +9,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -60,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -73,6 +81,7 @@ import com.example.ui.components.VaultScreenSecurity
 import com.example.ui.components.VaultSubScreenTopBar
 import com.example.ui.components.wallet.WalletCodeGraphicPlate
 import com.example.ui.components.wallet.WalletStoreLogoBadge
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.WalletCardDetailUiState
 import kotlinx.coroutines.launch
@@ -137,37 +146,36 @@ fun WalletCardDetailScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      when (uiState) {
-        WalletCardDetailUiState.Loading -> Unit
-        WalletCardDetailUiState.NotFound -> {
-          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-              text = stringResource(R.string.wallet_detail_not_found),
-              style = MaterialTheme.typography.titleMedium,
-              color = customColors.secondaryText,
-            )
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+      ) {
+        when (uiState) {
+          WalletCardDetailUiState.Loading -> Unit
+          WalletCardDetailUiState.NotFound -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+              Text(
+                text = stringResource(R.string.wallet_detail_not_found),
+                style = MaterialTheme.typography.titleMedium,
+                color = customColors.secondaryText,
+              )
+            }
           }
-        }
-        is WalletCardDetailUiState.Loaded -> {
-          val card = uiState.card
-          val mode = uiState.selectedDisplayMode
+          is WalletCardDetailUiState.Loaded -> {
+            val card = uiState.card
+            val mode = uiState.selectedDisplayMode
 
-          Column(
-            modifier =
-              Modifier
-                .fillMaxSize()
-                .widthIn(max = 600.dp)
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-          ) {
-            // Card Identity Header
-            Surface(
+            val infoAndActionsPane: @Composable () -> Unit = {
+              Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                // Card Identity Header
+                Surface(
               shape = RoundedCornerShape(16.dp),
               color = customColors.surface,
               border = BorderStroke(1.dp, customColors.border),
@@ -267,7 +275,95 @@ fun WalletCardDetailScreen(
               }
             }
 
-            // Scannable Codes Display Section
+            // Personal Notes
+            if (card.notes.isNotBlank()) {
+              Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = customColors.surface,
+                border = BorderStroke(1.dp, customColors.border),
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Row(
+                  modifier = Modifier.fillMaxWidth().padding(16.dp),
+                  verticalAlignment = Alignment.Top,
+                  horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Notes,
+                    contentDescription = null,
+                    tint = customColors.icon,
+                    modifier = Modifier.size(20.dp),
+                  )
+                  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                      text = stringResource(R.string.wallet_notes_label),
+                      style = MaterialTheme.typography.labelMedium,
+                      color = customColors.secondaryText,
+                    )
+                    Text(
+                      text = card.notes,
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = customColors.primaryText,
+                    )
+                  }
+                }
+              }
+            }
+
+            // Bottom Edit / Delete row
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              OutlinedButton(
+                onClick = onEditClick,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp),
+                border = BorderStroke(1.dp, customColors.border),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wallet_bottom_edit_btn"),
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.Edit,
+                  contentDescription = null,
+                  tint = customColors.icon,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text = stringResource(R.string.wallet_detail_edit_button),
+                  color = customColors.primaryText,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+
+              OutlinedButton(
+                onClick = onOpenDeleteDialog,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wallet_bottom_delete_btn"),
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.DeleteOutline,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.error,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text = stringResource(R.string.wallet_detail_delete_button),
+                  color = MaterialTheme.colorScheme.error,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
+              }
+            }
+
+            val codesPane: @Composable () -> Unit = {
+              // Scannable Codes Display Section
             if (card.hasAnyCode) {
               Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -364,85 +460,56 @@ fun WalletCardDetailScreen(
                 )
               }
             }
+            }
 
-            // Personal Notes
-            if (card.notes.isNotBlank()) {
-              Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = customColors.surface,
-                border = BorderStroke(1.dp, customColors.border),
-                modifier = Modifier.fillMaxWidth(),
+            if (spec.useTwoColumnLayout) {
+              Row(
+                modifier =
+                  Modifier
+                    .fillMaxSize()
+                    .widthIn(max = spec.wideContentMaxWidth)
+                    .padding(horizontal = spec.horizontalPadding),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
               ) {
-                Row(
-                  modifier = Modifier.fillMaxWidth().padding(16.dp),
-                  verticalAlignment = Alignment.Top,
-                  horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Column(
+                  modifier =
+                    Modifier
+                      .weight(0.95f)
+                      .fillMaxHeight()
+                      .verticalScroll(rememberScrollState())
+                      .navigationBarsPadding()
+                      .padding(vertical = spec.verticalPadding),
                 ) {
-                  Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Notes,
-                    contentDescription = null,
-                    tint = customColors.icon,
-                    modifier = Modifier.size(20.dp),
-                  )
-                  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                      text = stringResource(R.string.wallet_notes_label),
-                      style = MaterialTheme.typography.labelMedium,
-                      color = customColors.secondaryText,
-                    )
-                    Text(
-                      text = card.notes,
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = customColors.primaryText,
-                    )
-                  }
+                  infoAndActionsPane()
+                }
+                Column(
+                  modifier =
+                    Modifier
+                      .weight(1.05f)
+                      .fillMaxHeight()
+                      .verticalScroll(rememberScrollState())
+                      .navigationBarsPadding()
+                      .padding(vertical = spec.verticalPadding),
+                ) {
+                  codesPane()
                 }
               }
-            }
-
-            // Bottom Edit / Delete row
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-              OutlinedButton(
-                onClick = onEditClick,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, customColors.border),
-                modifier = Modifier.weight(1f).height(48.dp).testTag("wallet_bottom_edit_btn"),
+            } else {
+              Column(
+                modifier =
+                  Modifier
+                    .fillMaxSize()
+                    .widthIn(max = spec.singleColumnMaxWidth)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
               ) {
-                Icon(
-                  imageVector = Icons.Outlined.Edit,
-                  contentDescription = null,
-                  tint = customColors.icon,
-                  modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.wallet_detail_edit_button), color = customColors.primaryText)
-              }
-
-              OutlinedButton(
-                onClick = onOpenDeleteDialog,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                modifier = Modifier.weight(1f).height(48.dp).testTag("wallet_bottom_delete_btn"),
-              ) {
-                Icon(
-                  imageVector = Icons.Outlined.DeleteOutline,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.error,
-                  modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                  text = stringResource(R.string.wallet_detail_delete_button),
-                  color = MaterialTheme.colorScheme.error,
-                )
+                codesPane()
+                infoAndActionsPane()
+                Spacer(modifier = Modifier.height(10.dp))
               }
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-          }
 
           if (uiState.showDeleteDialog) {
             AlertDialog(
@@ -478,6 +545,7 @@ fun WalletCardDetailScreen(
             )
           }
         }
+      }
       }
     }
   }
@@ -584,6 +652,7 @@ private fun WalletFullscreenCodeDialog(
         modifier =
           Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.displayCutout)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 16.dp),

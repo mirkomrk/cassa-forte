@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +54,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.KeyRecoveryModalState
 import com.example.ui.viewmodel.KeyRecoveryStage
@@ -104,24 +108,28 @@ fun KeyRecoveryDialog(
         securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 20.dp)
-          .testTag("key_recovery_dialog"),
-    ) {
-      Column(
+    VaultAdaptiveContainer { spec ->
+      Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = customColors.surface,
+        border = BorderStroke(1.dp, customColors.border),
         modifier =
           Modifier
+            .widthIn(max = spec.dialogMaxWidth)
+            .heightIn(max = (spec.maxHeight * 0.92f).coerceAtLeast(320.dp))
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .imePadding()
+            .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 18.dp, vertical = 12.dp)
+            .testTag("key_recovery_dialog"),
       ) {
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState())
+              .padding(if (spec.isUltraCompactWidth) 16.dp else 22.dp),
+          verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
         when (modalState.stage) {
           KeyRecoveryStage.MENU -> {
             Text(
@@ -458,6 +466,7 @@ fun KeyRecoveryDialog(
       }
     }
   }
+}
 }
 
 @Composable

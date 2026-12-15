@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +51,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.security.RestoreMergeMode
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.CsvImportModalState
 import com.example.ui.viewmodel.RestorePreviewUiState
@@ -73,24 +75,27 @@ fun VaultRestorePreviewDialog(
         securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 20.dp)
-          .testTag("restore_preview_dialog"),
-    ) {
-      Column(
+    VaultAdaptiveContainer { spec ->
+      Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = customColors.surface,
+        border = BorderStroke(1.dp, customColors.border),
         modifier =
           Modifier
+            .widthIn(max = spec.dialogMaxWidth)
+            .heightIn(max = (spec.maxHeight * 0.92f).coerceAtLeast(320.dp))
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 18.dp, vertical = 12.dp)
+            .testTag("restore_preview_dialog"),
       ) {
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState())
+              .padding(if (spec.isUltraCompactWidth) 16.dp else 22.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         Text(
           text = stringResource(R.string.restore_preview_title),
           style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
@@ -423,12 +428,17 @@ fun VaultRestorePreviewDialog(
               ),
             modifier = Modifier.weight(1f).height(48.dp).testTag("restore_confirm_button"),
           ) {
-            Text(stringResource(R.string.restore_confirm_button))
+            Text(
+              text = stringResource(R.string.restore_confirm_button),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
         }
       }
     }
   }
+}
 }
 
 @Composable
@@ -451,24 +461,27 @@ fun CsvImportPreviewDialog(
         securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 20.dp)
-          .testTag("csv_import_preview_dialog"),
-    ) {
-      Column(
+    VaultAdaptiveContainer { spec ->
+      Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = customColors.surface,
+        border = BorderStroke(1.dp, customColors.border),
         modifier =
           Modifier
+            .widthIn(max = spec.dialogMaxWidth)
+            .heightIn(max = (spec.maxHeight * 0.92f).coerceAtLeast(320.dp))
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 18.dp, vertical = 12.dp)
+            .testTag("csv_import_preview_dialog"),
       ) {
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState())
+              .padding(if (spec.isUltraCompactWidth) 16.dp else 22.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         Text(
           text = stringResource(R.string.csv_import_preview_title),
           style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
@@ -664,12 +677,17 @@ fun CsvImportPreviewDialog(
               ),
             modifier = Modifier.weight(1f).height(48.dp).testTag("csv_import_confirm_button"),
           ) {
-            Text(stringResource(R.string.csv_import_confirm_button))
+            Text(
+              text = stringResource(R.string.csv_import_confirm_button),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
         }
       }
     }
   }
+}
 }
 
 @Composable

@@ -380,7 +380,7 @@
     <string name="custom_theme_saved_section_title">Temi salvati</string>
     <string name="custom_theme_saved_empty">Nessun tema salvato. Personalizza i colori e tocca \"Salva tema\".</string>
     <string name="custom_theme_active_badge">Attivo</string>
-    <string name="custom_theme_apply_button">Applica</string>
+    <string name="custom_theme_apply_button">Applica tema</string>
     <string name="custom_theme_edit_button">Modifica</string>
     <string name="custom_theme_duplicate_button">Duplica</string>
     <string name="custom_theme_delete_button">Elimina</string>
@@ -709,6 +709,7 @@
     <string name="custom_theme_export_success">Tema personalizzato depositato su file.</string>
     <string name="custom_theme_export_error">Impossibile esportare il tema personalizzato.</string>
     <string name="custom_theme_imported_snackbar">Tema \"%1$s\" importato e applicato.</string>
+    <string name="custom_theme_current_applied_snackbar">Tema personalizzato applicato.</string>
     <string name="custom_theme_import_error">File tema non valido, corrotto o incompatibile.</string>
 
     <!-- Notifica scadenza documenti 1 mese prima -->
@@ -744,4 +745,10 @@
     <string name="pwgen_strength_fair">Discreta</string>
     <string name="pwgen_strength_strong">Forte</string>
     <string name="pwgen_strength_very_strong">Molto forte</string>
+
+    <!-- Navigazione Adattiva Tablet / Schermi Ampi -->
+    <string name="nav_rail_credentials">Credenziali</string>
+    <string name="nav_rail_generator">Genera</string>
+    <string name="nav_rail_backup">Backup</string>
+    <string name="nav_rail_settings">Altro</string>
 </resources>

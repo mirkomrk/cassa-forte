@@ -63,6 +63,7 @@ import com.example.ui.components.PinIndicatorRow
 import com.example.ui.components.PinKeypad
 import com.example.ui.security.BiometricPromptHelper
 import com.example.ui.security.findFragmentActivity
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.AuthViewModel
 import com.example.ui.viewmodel.KeyRecoveryStage
@@ -137,250 +138,125 @@ fun VaultLockScreen(
 
   val isLockedOut = uiState.lockoutRemainingSeconds > 0L
 
+  val errorText =
+    when {
+      isLockedOut -> null
+      uiState.errorRes != null -> stringResource(uiState.errorRes)
+      !uiState.errorMessageText.isNullOrBlank() -> uiState.errorMessageText
+      else -> null
+    }
+
   Scaffold(
     containerColor = customColors.background,
     contentWindowInsets = WindowInsets(0, 0, 0, 0),
   ) { innerPadding ->
-    Box(
+    VaultAdaptiveContainer(
       modifier =
         Modifier
           .fillMaxSize()
           .padding(innerPadding)
           .windowInsetsPadding(WindowInsets.safeDrawing),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .widthIn(max = 520.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Image(
-          painter = painterResource(R.drawable.ic_safe_logo),
-          contentDescription = stringResource(R.string.cd_vault_shield),
-          modifier = Modifier.size(56.dp).clip(CircleShape),
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Text(
-          text = stringResource(R.string.auth_lock_title),
-          style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-          color = customColors.primaryText,
-          textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-          text =
-            stringResource(
-              if (uiState.activeMethod == LockAuthMethod.PATTERN) {
-                R.string.auth_lock_subtitle_pattern
-              } else {
-                R.string.auth_lock_subtitle_pin
-              },
-            ),
-          style = MaterialTheme.typography.bodyMedium,
-          color = customColors.secondaryText,
-          textAlign = TextAlign.Center,
-        )
-
-        if (uiState.isPatternEnabled) {
-          Spacer(modifier = Modifier.height(16.dp))
-          val methods =
-            listOf(
-              LockAuthMethod.PIN to stringResource(R.string.auth_lock_method_pin),
-              LockAuthMethod.PATTERN to stringResource(R.string.auth_lock_method_pattern),
-            )
-          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth(0.75f)) {
-            methods.forEachIndexed { index, (method, label) ->
-              SegmentedButton(
-                selected = uiState.activeMethod == method,
-                onClick = { onSelectMethod(method) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = methods.size),
-                colors =
-                  SegmentedButtonDefaults.colors(
-                    activeContainerColor = customColors.selectedButton,
-                    activeContentColor = customColors.selectedButtonText,
-                    inactiveContainerColor = customColors.surface,
-                    inactiveContentColor = customColors.secondaryText,
-                    activeBorderColor = customColors.border,
-                    inactiveBorderColor = customColors.border,
-                  ),
-                modifier =
-                  Modifier.testTag(
-                    if (method == LockAuthMethod.PIN) "lock_method_pin" else "lock_method_pattern",
-                  ),
-              ) {
-                Text(text = label)
-              }
-            }
-          }
-        }
-
-        AnimatedVisibility(visible = uiState.isKeystoreSealBroken) {
-          Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.errorContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+    ) { spec ->
+      if (spec.useSplitAuthLayout) {
+        Box(
+          modifier = Modifier.fillMaxSize(),
+          contentAlignment = Alignment.Center,
+        ) {
+          Row(
             modifier =
               Modifier
-                .fillMaxWidth()
-                .padding(top = 14.dp)
-                .testTag("lock_keystore_broken_banner"),
+                .fillMaxSize()
+                .widthIn(max = 980.dp)
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
+            Column(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .verticalScroll(rememberScrollState()),
+              horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              Icon(
-                imageVector = Icons.Outlined.WarningAmber,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.size(20.dp),
+              LockHeaderAndStatusBlock(
+                uiState = uiState,
+                isLockedOut = isLockedOut,
+                errorText = errorText,
+                isCompactVertical = spec.isShortHeight,
+                onSelectMethod = onSelectMethod,
               )
-              Spacer(modifier = Modifier.width(10.dp))
-              Text(
-                text = stringResource(R.string.lock_keystore_broken_banner),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+
+              LockActionsBlock(
+                uiState = uiState,
+                isLockedOut = isLockedOut,
+                onLaunchBiometric = launchBiometricPrompt,
+                onOpenRecoveryModal = onOpenRecoveryModal,
+              )
+            }
+
+            Column(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .verticalScroll(rememberScrollState()),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center,
+            ) {
+              LockInputMethodBlock(
+                uiState = uiState,
+                isLockedOut = isLockedOut,
+                spec = spec,
+                onPinDigit = onPinDigit,
+                onPinBackspace = onPinBackspace,
+                onPinSubmit = onPinSubmit,
+                onPatternSubmit = onPatternSubmit,
               )
             }
           }
         }
-
-        AnimatedVisibility(visible = isLockedOut) {
-          Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.errorContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(top = 14.dp)
-                .testTag("lock_cooldown_banner"),
-          ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.Center,
-            ) {
-              Icon(
-                imageVector = Icons.Outlined.Timer,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.size(18.dp),
-              )
-              Spacer(modifier = Modifier.width(8.dp))
-              Text(
-                text = stringResource(R.string.auth_lockout_message, uiState.lockoutRemainingSeconds),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-              )
-            }
-          }
-        }
-
-        val errorText =
-          when {
-            isLockedOut -> null
-            uiState.errorRes != null -> stringResource(uiState.errorRes)
-            !uiState.errorMessageText.isNullOrBlank() -> uiState.errorMessageText
-            else -> null
-          }
-
-        AnimatedVisibility(visible = errorText != null) {
-          errorText?.let { msg ->
-            Text(
-              text = msg,
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.error,
-              textAlign = TextAlign.Center,
-              modifier = Modifier.padding(top = 10.dp).testTag("lock_error_text"),
-            )
-          }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        AnimatedContent(
-          targetState = uiState.activeMethod,
-          label = "lockMethodTransition",
-          modifier = Modifier.fillMaxWidth(),
-        ) { method ->
+      } else {
+        Box(
+          modifier = Modifier.fillMaxSize(),
+          contentAlignment = Alignment.TopCenter,
+        ) {
           Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+              Modifier
+                .fillMaxSize()
+                .widthIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
-            when (method) {
-              LockAuthMethod.PIN -> {
-                PinIndicatorRow(
-                  pinLength = uiState.pinInput.length,
-                  isError = uiState.errorRes != null,
-                )
-                Spacer(modifier = Modifier.height(18.dp))
-                PinKeypad(
-                  onDigitClick = onPinDigit,
-                  onBackspaceClick = onPinBackspace,
-                  onConfirmClick = onPinSubmit,
-                  canConfirm = uiState.pinInput.length >= AuthViewModel.MIN_PIN_LENGTH,
-                  canBackspace = uiState.pinInput.isNotEmpty(),
-                  enabled = !isLockedOut && !uiState.isVerifying,
-                )
-              }
-              LockAuthMethod.PATTERN -> {
-                Spacer(modifier = Modifier.height(6.dp))
-                PatternLockView(
-                  onPatternComplete = onPatternSubmit,
-                  enabled = !isLockedOut && !uiState.isVerifying,
-                  isError = uiState.errorRes != null,
-                  maxGridSize = 288.dp,
-                )
-              }
-            }
-          }
-        }
+            Spacer(modifier = Modifier.height(if (spec.isShortHeight || spec.isUltraCompactWidth) 4.dp else 10.dp))
 
-        if (uiState.isBiometricEnabled && uiState.isStrongBiometricAvailable && !uiState.isKeystoreSealBroken) {
-          Spacer(modifier = Modifier.height(22.dp))
-          OutlinedButton(
-            onClick = launchBiometricPrompt,
-            enabled = !isLockedOut && !uiState.isVerifying,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, customColors.border),
-            colors =
-              ButtonDefaults.outlinedButtonColors(
-                containerColor = customColors.surface,
-                contentColor = customColors.primaryText,
-              ),
-            modifier = Modifier.height(50.dp).testTag("lock_biometric_button"),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.Fingerprint,
-              contentDescription = null,
-              tint = customColors.icon,
-              modifier = Modifier.size(20.dp),
+            LockHeaderAndStatusBlock(
+              uiState = uiState,
+              isLockedOut = isLockedOut,
+              errorText = errorText,
+              isCompactVertical = spec.isShortHeight || spec.isUltraCompactWidth,
+              onSelectMethod = onSelectMethod,
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = stringResource(R.string.auth_lock_use_biometric))
-          }
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
-        TextButton(
-          onClick = onOpenRecoveryModal,
-          modifier = Modifier.testTag("lock_access_help_button"),
-        ) {
-          Text(
-            text = stringResource(R.string.lock_access_help_button),
-            color = customColors.secondaryText,
-          )
+            Spacer(modifier = Modifier.height(if (spec.isShortHeight) 8.dp else 14.dp))
+
+            LockInputMethodBlock(
+              uiState = uiState,
+              isLockedOut = isLockedOut,
+              spec = spec,
+              onPinDigit = onPinDigit,
+              onPinBackspace = onPinBackspace,
+              onPinSubmit = onPinSubmit,
+              onPatternSubmit = onPatternSubmit,
+            )
+
+            LockActionsBlock(
+              uiState = uiState,
+              isLockedOut = isLockedOut,
+              onLaunchBiometric = launchBiometricPrompt,
+              onOpenRecoveryModal = onOpenRecoveryModal,
+            )
+          }
         }
       }
     }
@@ -401,6 +277,255 @@ fun VaultLockScreen(
       onSubmitBackupNewPin = onSubmitRecoveryBackupNewPin,
       onConfirmVaultReset = onConfirmVaultReset,
       onDismiss = onDismissRecoveryModal,
+    )
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LockHeaderAndStatusBlock(
+  uiState: LockUiState,
+  isLockedOut: Boolean,
+  errorText: String?,
+  isCompactVertical: Boolean,
+  onSelectMethod: (LockAuthMethod) -> Unit,
+) {
+  val customColors = VaultThemeColors.current
+
+  Image(
+    painter = painterResource(R.drawable.ic_safe_logo),
+    contentDescription = stringResource(R.string.cd_vault_shield),
+    modifier = Modifier.size(if (isCompactVertical) 46.dp else 56.dp).clip(CircleShape),
+  )
+
+  Spacer(modifier = Modifier.height(if (isCompactVertical) 10.dp else 14.dp))
+
+  Text(
+    text = stringResource(R.string.auth_lock_title),
+    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+    color = customColors.primaryText,
+    textAlign = TextAlign.Center,
+  )
+
+  Spacer(modifier = Modifier.height(4.dp))
+
+  Text(
+    text =
+      stringResource(
+        if (uiState.activeMethod == LockAuthMethod.PATTERN) {
+          R.string.auth_lock_subtitle_pattern
+        } else {
+          R.string.auth_lock_subtitle_pin
+        },
+      ),
+    style = MaterialTheme.typography.bodyMedium,
+    color = customColors.secondaryText,
+    textAlign = TextAlign.Center,
+  )
+
+  if (uiState.isPatternEnabled) {
+    Spacer(modifier = Modifier.height(if (isCompactVertical) 10.dp else 16.dp))
+    val methods =
+      listOf(
+        LockAuthMethod.PIN to stringResource(R.string.auth_lock_method_pin),
+        LockAuthMethod.PATTERN to stringResource(R.string.auth_lock_method_pattern),
+      )
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp)) {
+      methods.forEachIndexed { index, (method, label) ->
+        SegmentedButton(
+          selected = uiState.activeMethod == method,
+          onClick = { onSelectMethod(method) },
+          shape = SegmentedButtonDefaults.itemShape(index = index, count = methods.size),
+          colors =
+            SegmentedButtonDefaults.colors(
+              activeContainerColor = customColors.selectedButton,
+              activeContentColor = customColors.selectedButtonText,
+              inactiveContainerColor = customColors.surface,
+              inactiveContentColor = customColors.secondaryText,
+              activeBorderColor = customColors.border,
+              inactiveBorderColor = customColors.border,
+            ),
+          modifier =
+            Modifier.testTag(
+              if (method == LockAuthMethod.PIN) "lock_method_pin" else "lock_method_pattern",
+            ),
+        ) {
+          Text(text = label)
+        }
+      }
+    }
+  }
+
+  AnimatedVisibility(visible = uiState.isKeystoreSealBroken) {
+    Surface(
+      shape = RoundedCornerShape(12.dp),
+      color = MaterialTheme.colorScheme.errorContainer,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(top = 12.dp)
+          .testTag("lock_keystore_broken_banner"),
+    ) {
+      Row(
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(
+          imageVector = Icons.Outlined.WarningAmber,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onErrorContainer,
+          modifier = Modifier.size(20.dp),
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+          text = stringResource(R.string.lock_keystore_broken_banner),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+      }
+    }
+  }
+
+  AnimatedVisibility(visible = isLockedOut) {
+    Surface(
+      shape = RoundedCornerShape(12.dp),
+      color = MaterialTheme.colorScheme.errorContainer,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(top = 12.dp)
+          .testTag("lock_cooldown_banner"),
+    ) {
+      Row(
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+      ) {
+        Icon(
+          imageVector = Icons.Outlined.Timer,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onErrorContainer,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+          text = stringResource(R.string.auth_lockout_message, uiState.lockoutRemainingSeconds),
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+      }
+    }
+  }
+
+  AnimatedVisibility(visible = errorText != null) {
+    errorText?.let { msg ->
+      Text(
+        text = msg,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = 10.dp).testTag("lock_error_text"),
+      )
+    }
+  }
+}
+
+@Composable
+private fun LockInputMethodBlock(
+  uiState: LockUiState,
+  isLockedOut: Boolean,
+  spec: com.example.ui.theme.VaultAdaptiveSpec,
+  onPinDigit: (Char) -> Unit,
+  onPinBackspace: () -> Unit,
+  onPinSubmit: () -> Unit,
+  onPatternSubmit: (List<Int>) -> Unit,
+) {
+  AnimatedContent(
+    targetState = uiState.activeMethod,
+    label = "lockMethodTransition",
+    modifier = Modifier.fillMaxWidth(),
+  ) { method ->
+    Column(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      when (method) {
+        LockAuthMethod.PIN -> {
+          PinIndicatorRow(
+            pinLength = uiState.pinInput.length,
+            isError = uiState.errorRes != null,
+          )
+          Spacer(modifier = Modifier.height(spec.pinRowSpacing))
+          PinKeypad(
+            onDigitClick = onPinDigit,
+            onBackspaceClick = onPinBackspace,
+            onConfirmClick = onPinSubmit,
+            canConfirm = uiState.pinInput.length >= AuthViewModel.MIN_PIN_LENGTH,
+            canBackspace = uiState.pinInput.isNotEmpty(),
+            enabled = !isLockedOut && !uiState.isVerifying,
+            buttonSize = spec.pinButtonSize,
+            rowSpacing = spec.pinRowSpacing,
+            columnSpacing = spec.pinColumnSpacing,
+          )
+        }
+        LockAuthMethod.PATTERN -> {
+          Spacer(modifier = Modifier.height(6.dp))
+          PatternLockView(
+            onPatternComplete = onPatternSubmit,
+            enabled = !isLockedOut && !uiState.isVerifying,
+            isError = uiState.errorRes != null,
+            maxGridSize = spec.patternMaxSize,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun LockActionsBlock(
+  uiState: LockUiState,
+  isLockedOut: Boolean,
+  onLaunchBiometric: () -> Unit,
+  onOpenRecoveryModal: () -> Unit,
+) {
+  val customColors = VaultThemeColors.current
+
+  if (uiState.isBiometricEnabled && uiState.isStrongBiometricAvailable && !uiState.isKeystoreSealBroken) {
+    Spacer(modifier = Modifier.height(18.dp))
+    OutlinedButton(
+      onClick = onLaunchBiometric,
+      enabled = !isLockedOut && !uiState.isVerifying,
+      shape = RoundedCornerShape(12.dp),
+      border = BorderStroke(1.dp, customColors.border),
+      colors =
+        ButtonDefaults.outlinedButtonColors(
+          containerColor = customColors.surface,
+          contentColor = customColors.primaryText,
+        ),
+      modifier = Modifier.height(50.dp).testTag("lock_biometric_button"),
+    ) {
+      Icon(
+        imageVector = Icons.Outlined.Fingerprint,
+        contentDescription = null,
+        tint = customColors.icon,
+        modifier = Modifier.size(20.dp),
+      )
+      Spacer(modifier = Modifier.width(8.dp))
+      Text(text = stringResource(R.string.auth_lock_use_biometric))
+    }
+  }
+
+  Spacer(modifier = Modifier.height(10.dp))
+  TextButton(
+    onClick = onOpenRecoveryModal,
+    modifier = Modifier.testTag("lock_access_help_button"),
+  ) {
+    Text(
+      text = stringResource(R.string.lock_access_help_button),
+      color = customColors.secondaryText,
     )
   }
 }

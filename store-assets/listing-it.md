@@ -61,7 +61,8 @@ Novità di Cassa Forte v1.0.0 Beta:
 • Nuova sezione privata Documenti (pulsante centrale): archivio cifrato AES-256-GCM per documenti personali con ri-autenticazione dedicata, acquisizione fronte/retro in RAM, importazione PDF, zoom immagini, avvisi scadenza in-app e promemoria locale opzionale 1 mese prima del rinnovo (senza dati sensibili in notifica).
 • Nuova sezione Wallet: gestione carte fedeltà e tessere con scanner locale QR Code e codici a barre (ML Kit / ZXing).
 • Backup cifrati .vault v4 completi di credenziali, carte Wallet e documenti con allegati, anche su server privato Nextcloud / WebDAV.
-• Generatore password configurabile per siti e app, temi personalizzati salvabili con deposito/importazione, ricerca aggiornamenti GitHub in-app e protezione anti-screenshot FLAG_SECURE rafforzata.
+• Nuovo generatore password configurabile per siti e app, temi personalizzati salvabili con "Applica tema" e deposito/importazione, ricerca aggiornamenti GitHub in-app e protezione anti-screenshot FLAG_SECURE rafforzata.
+• Interfaccia Material 3 adattiva per ogni formato di display: smartphone compatti, orientamento orizzontale, pieghevoli e tablet (Navigation Rail laterale, griglie multi-colonna e schede a due pannelli).
 ```
 
 ---

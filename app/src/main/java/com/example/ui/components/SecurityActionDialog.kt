@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,6 +47,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -53,6 +56,7 @@ import com.example.data.security.VaultClipboardHelper
 import com.example.ui.security.BiometricPromptHelper
 import com.example.ui.security.findFragmentActivity
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultMonoTextStyle
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.AuthViewModel
@@ -106,30 +110,33 @@ fun SecurityActionDialog(
         securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 20.dp)
-          .testTag("security_action_dialog"),
-    ) {
-      Column(
+    VaultAdaptiveContainer { spec ->
+      Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = customColors.surface,
+        border = BorderStroke(1.dp, customColors.border),
         modifier =
           Modifier
+            .widthIn(max = spec.dialogMaxWidth)
+            .heightIn(max = (spec.maxHeight * 0.92f).coerceAtLeast(320.dp))
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 18.dp, vertical = 12.dp)
+            .testTag("security_action_dialog"),
       ) {
-        Text(
-          text = stringResource(titleRes),
-          style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-          color = customColors.primaryText,
-          textAlign = TextAlign.Center,
-        )
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState())
+              .padding(if (spec.isUltraCompactWidth) 16.dp else 22.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Text(
+            text = stringResource(titleRes),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = customColors.primaryText,
+            textAlign = TextAlign.Center,
+          )
 
         if (modalState.stage == SecurityModalStage.SHOW_RECOVERY_KEY) {
           Spacer(modifier = Modifier.height(8.dp))
@@ -246,7 +253,12 @@ fun SecurityActionDialog(
                       inactiveBorderColor = customColors.border,
                     ),
                 ) {
-                  Text(text = label, style = MaterialTheme.typography.labelMedium)
+                  Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
                 }
               }
             }
@@ -310,7 +322,7 @@ fun SecurityActionDialog(
             onPatternComplete = onPatternDrawn,
             enabled = !isVerifyLockedOut && !modalState.isBusy,
             isError = modalState.errorRes != null,
-            maxGridSize = 256.dp,
+            maxGridSize = minOf(spec.patternMaxSize, 256.dp),
           )
         } else {
           PinIndicatorRow(
@@ -325,8 +337,9 @@ fun SecurityActionDialog(
             canConfirm = modalState.pinInput.length >= AuthViewModel.MIN_PIN_LENGTH,
             canBackspace = modalState.pinInput.isNotEmpty(),
             enabled = !isVerifyLockedOut && !modalState.isBusy,
-            buttonSize = 58.dp,
-            rowSpacing = 10.dp,
+            buttonSize = minOf(spec.pinButtonSize, 62.dp),
+            rowSpacing = spec.pinRowSpacing,
+            columnSpacing = spec.pinColumnSpacing,
           )
         }
 
@@ -382,4 +395,5 @@ fun SecurityActionDialog(
       }
     }
   }
+}
 }

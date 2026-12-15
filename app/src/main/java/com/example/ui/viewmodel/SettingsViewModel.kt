@@ -407,6 +407,19 @@ class SettingsViewModel(
     transientState.update { it.copy(savedThemeDialog = null) }
   }
 
+  fun applyCurrentCustomTheme() {
+    preferencesRepository.setDynamicColorEnabled(false)
+    preferencesRepository.setPalette(isDark = false, palette = preferencesRepository.lightPalette.value)
+    preferencesRepository.setPalette(isDark = true, palette = preferencesRepository.darkPalette.value)
+    transientState.update {
+      it.copy(
+        snackbarMessageRes = R.string.custom_theme_current_applied_snackbar,
+        snackbarMessageArg = null,
+        snackbarMessageText = null,
+      )
+    }
+  }
+
   fun applySavedCustomTheme(themeId: String) {
     val applied = preferencesRepository.applySavedCustomTheme(themeId) ?: return
     transientState.update {

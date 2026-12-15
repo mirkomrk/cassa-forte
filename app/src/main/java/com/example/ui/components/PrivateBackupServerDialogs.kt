@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +61,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.model.PrivateServerType
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.PrivateServerEditorState
 import com.example.ui.viewmodel.RemoteBackupListModalState
@@ -100,25 +102,28 @@ fun PrivateServerEditorDialog(
         securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .widthIn(max = 560.dp)
-          .padding(horizontal = 20.dp, vertical = 16.dp)
-          .testTag("server_editor_dialog"),
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
+    VaultAdaptiveContainer(modifier = Modifier.fillMaxWidth().imePadding()) { spec ->
+      Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Surface(
+          shape = RoundedCornerShape(18.dp),
+          color = customColors.surface,
+          border = BorderStroke(1.dp, customColors.border),
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .widthIn(max = spec.dialogMaxWidth)
+              .heightIn(max = (spec.maxHeight * 0.92f).coerceAtLeast(320.dp))
+              .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 16.dp, vertical = 12.dp)
+              .testTag("server_editor_dialog"),
+        ) {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(if (spec.isUltraCompactWidth) 16.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
         Text(
           text =
             stringResource(
@@ -345,7 +350,12 @@ fun PrivateServerEditorDialog(
             border = BorderStroke(1.dp, customColors.border),
             modifier = Modifier.heightIn(min = 48.dp),
           ) {
-            Text(stringResource(R.string.add_cancel_button), color = customColors.secondaryText)
+            Text(
+              text = stringResource(R.string.add_cancel_button),
+              color = customColors.secondaryText,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
           Button(
             onClick = onSave,
@@ -358,8 +368,14 @@ fun PrivateServerEditorDialog(
               ),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("server_save_button"),
           ) {
-            Text(stringResource(R.string.server_editor_save_button))
+            Text(
+              text = stringResource(R.string.server_editor_save_button),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
+        }
+      }
         }
       }
     }
@@ -383,21 +399,24 @@ fun RemoteBackupListDialog(
         securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .widthIn(max = 560.dp)
-          .padding(horizontal = 20.dp)
-          .testTag("remote_backup_list_dialog"),
-    ) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
+    VaultAdaptiveContainer(modifier = Modifier.fillMaxWidth().imePadding()) { spec ->
+      Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Surface(
+          shape = RoundedCornerShape(18.dp),
+          color = customColors.surface,
+          border = BorderStroke(1.dp, customColors.border),
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .widthIn(max = spec.dialogMaxWidth)
+              .heightIn(max = (spec.maxHeight * 0.90f).coerceAtLeast(300.dp))
+              .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 16.dp)
+              .testTag("remote_backup_list_dialog"),
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(if (spec.isUltraCompactWidth) 16.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -560,6 +579,8 @@ fun RemoteBackupListDialog(
           ) {
             Text(stringResource(R.string.doc_viewer_close), color = customColors.secondaryText)
           }
+        }
+      }
         }
       }
     }

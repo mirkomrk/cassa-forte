@@ -7,17 +7,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -79,6 +84,7 @@ import com.example.ui.components.documents.documentTypeIcon
 import com.example.ui.components.documents.formatItalianDate
 import com.example.ui.components.documents.rememberSafePdfPickerLauncher
 import com.example.ui.components.rememberSafeImagePickerLauncher
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.DocumentDetailUiState
 import kotlinx.coroutines.launch
@@ -187,28 +193,22 @@ fun DocumentDetailScreen(
     val backTitle = stringResource(R.string.doc_back_section_title)
     val copiedNumberMsg = stringResource(R.string.doc_detail_copied_number)
 
-    Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
-      contentAlignment = Alignment.TopCenter,
-    ) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .widthIn(max = 600.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-            .navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
-        if (loaded.isBusyAttachment) {
-          LinearProgressIndicator(
-            color = customColors.primaryButton,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
-          )
-        }
+    VaultAdaptiveContainer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) { spec ->
+      val hasMetadata =
+        doc.holderName.isNotBlank() ||
+          doc.documentNumber.isNotBlank() ||
+          doc.issuingAuthority.isNotBlank() ||
+          doc.issueDateMillis != null ||
+          doc.expiryDateMillis != null ||
+          doc.notes.isNotBlank()
 
-        // Identity Header Card
+      val headerCard: @Composable () -> Unit = {
         Surface(
           shape = RoundedCornerShape(16.dp),
           color = customColors.surface,
@@ -276,16 +276,9 @@ fun DocumentDetailScreen(
             }
           }
         }
+      }
 
-        // Metadata Fields Card
-        val hasMetadata =
-          doc.holderName.isNotBlank() ||
-            doc.documentNumber.isNotBlank() ||
-            doc.issuingAuthority.isNotBlank() ||
-            doc.issueDateMillis != null ||
-            doc.expiryDateMillis != null ||
-            doc.notes.isNotBlank()
-
+      val metadataCard: @Composable () -> Unit = {
         if (hasMetadata) {
           Surface(
             shape = RoundedCornerShape(14.dp),
@@ -384,8 +377,9 @@ fun DocumentDetailScreen(
             }
           }
         }
+      }
 
-        // Front Image Dedicated Section
+      val frontImageSection: @Composable () -> Unit = {
         DetailImageCard(
           title = frontTitle,
           hasImage = doc.hasFrontImage,
@@ -396,8 +390,9 @@ fun DocumentDetailScreen(
           onRemoveClick = onRemoveFrontImage,
           testTagPrefix = "doc_detail_front",
         )
+      }
 
-        // Back Image Dedicated Section
+      val backImageSection: @Composable () -> Unit = {
         DetailImageCard(
           title = backTitle,
           hasImage = doc.hasBackImage,
@@ -408,8 +403,9 @@ fun DocumentDetailScreen(
           onRemoveClick = onRemoveBackImage,
           testTagPrefix = "doc_detail_back",
         )
+      }
 
-        // PDF Dedicated Section
+      val pdfSection: @Composable () -> Unit = {
         DetailPdfCard(
           hasPdf = doc.hasPdf,
           pdfFileName = doc.pdfFileName,
@@ -418,7 +414,9 @@ fun DocumentDetailScreen(
           onReplacePdfClick = launchPdfPicker,
           onRemovePdfClick = onRemovePdf,
         )
+      }
 
+      val bottomActionsRow: @Composable () -> Unit = {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -426,6 +424,7 @@ fun DocumentDetailScreen(
           OutlinedButton(
             onClick = onOpenDeleteDialog,
             shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.height(50.dp).testTag("doc_detail_delete_btn"),
@@ -436,7 +435,11 @@ fun DocumentDetailScreen(
               modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(text = stringResource(R.string.detail_delete_confirm))
+            Text(
+              text = stringResource(R.string.detail_delete_confirm),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
 
           VaultPrimaryButton(
@@ -446,10 +449,88 @@ fun DocumentDetailScreen(
             modifier = Modifier.weight(1f).testTag("doc_detail_edit_btn"),
           )
         }
+      }
 
-        Spacer(modifier = Modifier.height(14.dp))
+      if (spec.useTwoColumnLayout) {
+        Box(
+          modifier = Modifier.fillMaxSize(),
+          contentAlignment = Alignment.TopCenter,
+        ) {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .widthIn(max = spec.wideContentMaxWidth)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+          ) {
+            if (loaded.isBusyAttachment) {
+              LinearProgressIndicator(
+                color = customColors.primaryButton,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
+              )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+              verticalAlignment = Alignment.Top,
+            ) {
+              Column(
+                modifier = Modifier.weight(0.95f),
+                verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+              ) {
+                headerCard()
+                metadataCard()
+                bottomActionsRow()
+              }
+              Column(
+                modifier = Modifier.weight(1.05f),
+                verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+              ) {
+                frontImageSection()
+                backImageSection()
+                pdfSection()
+              }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+          }
+        }
+      } else {
+        Box(
+          modifier = Modifier.fillMaxSize(),
+          contentAlignment = Alignment.TopCenter,
+        ) {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .widthIn(max = spec.singleColumnMaxWidth)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing),
+          ) {
+            if (loaded.isBusyAttachment) {
+              LinearProgressIndicator(
+                color = customColors.primaryButton,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
+              )
+            }
+            headerCard()
+            metadataCard()
+            frontImageSection()
+            backImageSection()
+            pdfSection()
+            bottomActionsRow()
+            Spacer(modifier = Modifier.height(14.dp))
+          }
+        }
       }
     }
+
+
 
     loaded.fullscreenImageBitmap?.let { bmp ->
       DocumentFullscreenImageDialog(
@@ -621,6 +702,7 @@ private fun DetailImageCard(
         OutlinedButton(
           onClick = onReplaceCameraClick,
           shape = RoundedCornerShape(10.dp),
+          contentPadding = PaddingValues(horizontal = 8.dp),
           border = BorderStroke(1.dp, customColors.border),
           modifier = Modifier.weight(1f).height(48.dp).testTag("${testTagPrefix}_camera_btn"),
         ) {
@@ -635,12 +717,14 @@ private fun DetailImageCard(
             text = stringResource(R.string.doc_action_camera),
             color = customColors.primaryText,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
 
         OutlinedButton(
           onClick = onReplaceGalleryClick,
           shape = RoundedCornerShape(10.dp),
+          contentPadding = PaddingValues(horizontal = 8.dp),
           border = BorderStroke(1.dp, customColors.border),
           modifier = Modifier.weight(1f).height(48.dp).testTag("${testTagPrefix}_gallery_btn"),
         ) {
@@ -655,6 +739,7 @@ private fun DetailImageCard(
             text = stringResource(R.string.doc_action_gallery),
             color = customColors.primaryText,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
 
@@ -778,6 +863,7 @@ private fun DetailPdfCard(
         OutlinedButton(
           onClick = onReplacePdfClick,
           shape = RoundedCornerShape(10.dp),
+          contentPadding = PaddingValues(horizontal = 10.dp),
           border = BorderStroke(1.dp, customColors.border),
           modifier = Modifier.weight(1f).height(48.dp).testTag("doc_detail_pdf_replace_btn"),
         ) {
@@ -794,6 +880,8 @@ private fun DetailPdfCard(
                 if (hasPdf) R.string.doc_action_replace else R.string.doc_action_pick_pdf
               ),
             color = customColors.primaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
 

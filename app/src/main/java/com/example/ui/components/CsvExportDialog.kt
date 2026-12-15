@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -53,6 +54,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.ui.theme.ThemeContrastChecker
+import com.example.ui.theme.VaultAdaptiveContainer
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.CsvExportModalState
 import com.example.ui.viewmodel.CsvExportScope
@@ -87,72 +89,79 @@ fun CsvExportDialog(
         securePolicy = VaultScreenSecurity.dialogSecurePolicy,
       ),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color = customColors.surface,
-      border = BorderStroke(1.dp, customColors.border),
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 20.dp)
-          .testTag("csv_export_dialog"),
-    ) {
-      val completedCount = modalState.completedCount
-      if (completedCount != null) {
-        Column(
-          modifier = Modifier.fillMaxWidth().padding(24.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-          Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = customColors.background,
-            border = BorderStroke(1.dp, customColors.border),
-            modifier = Modifier.size(56.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.CheckCircle,
-              contentDescription = null,
-              tint = customColors.primaryButton,
-              modifier = Modifier.padding(14.dp),
-            )
-          }
-          Text(
-            text = stringResource(R.string.csv_export_success_title),
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = customColors.primaryText,
-            textAlign = TextAlign.Center,
-          )
-          Text(
-            text = stringResource(R.string.csv_export_success_body, completedCount),
-            style = MaterialTheme.typography.bodyMedium,
-            color = customColors.secondaryText,
-            textAlign = TextAlign.Center,
-          )
-          Button(
-            onClick = onDismiss,
-            shape = RoundedCornerShape(12.dp),
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = customColors.primaryButton,
-                contentColor = onPrimary,
-              ),
-            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("csv_export_done_button"),
-          ) {
-            Text(stringResource(R.string.csv_export_done_button))
-          }
-        }
-        return@Surface
-      }
-
-      Column(
+    VaultAdaptiveContainer { spec ->
+      Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = customColors.surface,
+        border = BorderStroke(1.dp, customColors.border),
         modifier =
           Modifier
+            .widthIn(max = spec.dialogMaxWidth)
+            .heightIn(max = (spec.maxHeight * 0.92f).coerceAtLeast(320.dp))
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = if (spec.isUltraCompactWidth) 12.dp else 18.dp, vertical = 12.dp)
+            .testTag("csv_export_dialog"),
       ) {
+        val completedCount = modalState.completedCount
+        if (completedCount != null) {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(if (spec.isUltraCompactWidth) 18.dp else 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+          ) {
+            Surface(
+              shape = RoundedCornerShape(14.dp),
+              color = customColors.background,
+              border = BorderStroke(1.dp, customColors.border),
+              modifier = Modifier.size(56.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                tint = customColors.primaryButton,
+                modifier = Modifier.padding(14.dp),
+              )
+            }
+            Text(
+              text = stringResource(R.string.csv_export_success_title),
+              style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+              color = customColors.primaryText,
+              textAlign = TextAlign.Center,
+            )
+            Text(
+              text = stringResource(R.string.csv_export_success_body, completedCount),
+              style = MaterialTheme.typography.bodyMedium,
+              color = customColors.secondaryText,
+              textAlign = TextAlign.Center,
+            )
+            Button(
+              onClick = onDismiss,
+              shape = RoundedCornerShape(12.dp),
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor = customColors.primaryButton,
+                  contentColor = onPrimary,
+                ),
+              modifier = Modifier.fillMaxWidth().height(48.dp).testTag("csv_export_done_button"),
+            ) {
+              Text(stringResource(R.string.csv_export_done_button))
+            }
+          }
+          return@Surface
+        }
+
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState())
+              .padding(if (spec.isUltraCompactWidth) 16.dp else 22.dp),
+          verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -366,30 +375,31 @@ fun CsvExportDialog(
           ) {
             Text(stringResource(R.string.add_cancel_button))
           }
-          Button(
-            onClick = onChooseDestination,
-            enabled =
-              !modalState.isBusy &&
-                modalState.explicitRiskConfirmed &&
-                modalState.selectedCount > 0,
-            shape = RoundedCornerShape(12.dp),
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = customColors.primaryButton,
-                contentColor = onPrimary,
-              ),
-            modifier =
-              Modifier
-                .weight(1f)
-                .height(48.dp)
-                .testTag("csv_choose_destination_button"),
-          ) {
-            Text(
-              text = stringResource(R.string.csv_dialog_choose_destination),
-              textAlign = TextAlign.Center,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
+            Button(
+              onClick = onChooseDestination,
+              enabled =
+                !modalState.isBusy &&
+                  modalState.explicitRiskConfirmed &&
+                  modalState.selectedCount > 0,
+              shape = RoundedCornerShape(12.dp),
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor = customColors.primaryButton,
+                  contentColor = onPrimary,
+                ),
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .height(48.dp)
+                  .testTag("csv_choose_destination_button"),
+            ) {
+              Text(
+                text = stringResource(R.string.csv_dialog_choose_destination),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
           }
         }
       }
