@@ -7,9 +7,7 @@
 
 [Scarica l'ultima versione](https://github.com/mirkomrk/cassa-forte/releases) · [Registro modifiche](CHANGELOG.md) · [Informativa privacy](store-assets/PRIVACY_POLICY.md)
 
-<p align="center">
-  <img src="store-assets/cassa-forte-overview.jpg" alt="Panoramica grafica delle schermate e delle funzioni di Cassa Forte" width="800">
-</p>
+
 
 ## Funzionalità
 
