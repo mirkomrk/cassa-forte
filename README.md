@@ -1,4 +1,3 @@
-
 # Cassa Forte
 
 **Cassa Forte** è un'app Android per custodire credenziali, carte fedeltà e documenti personali in una cassaforte locale protetta da cifratura.
@@ -7,7 +6,10 @@
 
 [Scarica l'ultima versione](https://github.com/mirkomrk/cassa-forte/releases) · [Registro modifiche](CHANGELOG.md) · [Informativa privacy](store-assets/PRIVACY_POLICY.md)
 
-
+<p align="center">
+  <img src="store-assets/photo_2026-12-16_00-31-30.jpg" alt="Panoramica grafica delle schermate e delle funzioni di Cassa Forte" width="800">
+</p>
+<p align="center"><em>Grafica illustrativa: alcune diciture mostrano obiettivi futuri e non funzioni già disponibili.</em></p>
 
 ## Funzionalità
 
@@ -17,6 +19,10 @@
 - **Sblocco:** PIN, sequenza, biometria del dispositivo e codice di recupero. La sezione Documenti richiede una nuova autenticazione.
 - **Backup e ripristino:** archivio `.vault` cifrato con password; invio facoltativo a un server WebDAV configurato dall'utente. È disponibile anche l'importazione e l'esportazione CSV delle credenziali; il CSV esportato contiene dati non cifrati.
 - **Personalizzazione:** temi e icone configurabili; layout adattivo per telefoni, pieghevoli e tablet.
+
+## Piattaforme
+
+Al momento Cassa Forte è disponibile solo per Android. Una versione Linux è in programma, ma non è ancora implementata né distribuita.
 
 ## Sicurezza e privacy
 
@@ -76,8 +82,22 @@ Gli artefatti vengono salvati in `app/build/outputs/release-artifacts/`. Non con
 - `app/src/test/` — test unitari e Robolectric.
 - `.github/workflows/android-release.yml` — workflow CI per test, build e pubblicazione delle release.
 - `store-assets/` — informativa privacy, materiali e testi per la scheda dello store.
+- `store-assets/` — immagini, informativa privacy, materiali e testi per la scheda dello store.
 - `CHANGELOG.md` — cronologia delle modifiche.
 
-## Licenza
+### Aggiungere un'immagine al README
 
-Nel repository non è presente un file di licenza. In assenza di una licenza, il codice pubblicato su GitHub non concede automaticamente permessi di riutilizzo o ridistribuzione.
+Metti il file nella cartella `store-assets/` e inseriscilo nel README con un percorso relativo:
+
+```bash
+mkdir -p store-assets
+cp /percorso/della/immagine.jpg store-assets/nome-immagine.jpg
+```
+
+```markdown
+![Descrizione dell'immagine](store-assets/nome-immagine.jpg)
+```
+
+### Licenza
+
+Il codice di Cassa Forte è distribuito secondo i termini della **GNU General Public License v3.0** (`GPL-3.0-only`). Consulta il file [LICENSE](LICENSE).
