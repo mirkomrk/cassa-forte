@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -17,6 +20,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
 import com.example.data.VaultAppContainer
+import com.example.ui.components.PasswordGeneratorDialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.example.ui.screens.AddCredentialScreen
@@ -88,6 +92,8 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
     appContainer.appPreferencesRepository.clipboardAutoClearEnabled.collectAsStateWithLifecycle()
   val isDocumentsUnlocked by
     appContainer.sessionManager.isDocumentsUnlocked.collectAsStateWithLifecycle()
+  var showStandalonePasswordGenerator by remember { mutableStateOf(false) }
+  var pendingGeneratedPassword by remember { mutableStateOf<String?>(null) }
 
   LaunchedEffect(navController) {
     navController.currentBackStackEntryFlow.collect { entry ->
@@ -117,6 +123,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
       appContext = appContext,
       privateServerRepository = appContainer.privateServerRepository,
       remoteBackupTransport = appContainer.remoteBackupTransport,
+      documentNotificationScheduler = appContainer.documentExpiryNotificationScheduler,
     )
 
   NavHost(
@@ -166,12 +173,21 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onSettingsClick = { navController.navigate(VaultRoutes.SETTINGS) },
         onWalletClick = { navController.navigate(VaultRoutes.WALLET) },
         onDocumentsClick = { navController.navigate(VaultRoutes.DOCUMENTS) },
+        onOpenPasswordGenerator = { showStandalonePasswordGenerator = true },
       )
     }
 
     composable(route = VaultRoutes.ADD_CREDENTIAL) {
       val viewModel: AddCredentialViewModel = viewModel(factory = factory)
       val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+      LaunchedEffect(pendingGeneratedPassword) {
+        val generated = pendingGeneratedPassword
+        if (generated != null) {
+          viewModel.applyGeneratedPassword(generated)
+          pendingGeneratedPassword = null
+        }
+      }
 
       AddCredentialScreen(
         uiState = uiState,
@@ -196,11 +212,12 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onDismissIconError = viewModel::dismissIconError,
         onFavoriteToggle = viewModel::onFavoriteToggle,
         onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
-        onSuggestPassword = viewModel::fillSuggestedPreviewPassword,
+        onApplyGeneratedPassword = viewModel::applyGeneratedPassword,
         onSaveClick = {
           viewModel.saveCredential { navController.popBackStack() }
         },
         onBack = { navController.popBackStack() },
+        clipboardAutoClearEnabled = clipboardAutoClearEnabled,
       )
     }
 
@@ -245,11 +262,12 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onDismissIconError = viewModel::dismissIconError,
         onFavoriteToggle = viewModel::onFavoriteToggle,
         onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
-        onSuggestPassword = viewModel::fillSuggestedPreviewPassword,
+        onApplyGeneratedPassword = viewModel::applyGeneratedPassword,
         onSaveClick = {
           viewModel.saveCredential { navController.popBackStack() }
         },
         onBack = { navController.popBackStack() },
+        clipboardAutoClearEnabled = clipboardAutoClearEnabled,
       )
     }
 
@@ -352,6 +370,11 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         onOpenBackup = { navController.navigate(VaultRoutes.BACKUP_RESTORE) },
         onOpenUpdates = { navController.navigate(VaultRoutes.UPDATES) },
         onBack = { navController.popBackStack() },
+        onExportCurrentThemeJson = viewModel::exportActiveThemePackage,
+        onExportSavedThemeJson = viewModel::exportSavedThemePackage,
+        onImportThemeJson = viewModel::importCustomThemeFromJson,
+        onThemeExportFeedback = viewModel::onThemeExportFeedback,
+        onOpenPasswordGenerator = { showStandalonePasswordGenerator = true },
       )
     }
 
@@ -628,6 +651,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
             addVm.saveDocument { navController.popBackStack() }
           },
           onBack = { navController.popBackStack() },
+          onNotifyOneMonthBeforeChanged = addVm::onNotifyOneMonthBeforeChanged,
         )
       }
     }
@@ -661,6 +685,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
             documentFileStorage = appContainer.documentFileStorage,
             documentId = docId,
             appContext = appContext,
+            documentNotificationScheduler = appContainer.documentExpiryNotificationScheduler,
           )
         val editVm: AddEditDocumentViewModel = viewModel(factory = editFactory)
         val uiState by editVm.uiState.collectAsStateWithLifecycle()
@@ -689,6 +714,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
             editVm.saveDocument { navController.popBackStack() }
           },
           onBack = { navController.popBackStack() },
+          onNotifyOneMonthBeforeChanged = editVm::onNotifyOneMonthBeforeChanged,
         )
       }
     }
@@ -722,6 +748,7 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
             documentFileStorage = appContainer.documentFileStorage,
             documentId = docId,
             appContext = appContext,
+            documentNotificationScheduler = appContainer.documentExpiryNotificationScheduler,
           )
         val detailVm: DocumentDetailViewModel = viewModel(factory = detailFactory)
         val uiState by detailVm.uiState.collectAsStateWithLifecycle()
@@ -754,5 +781,17 @@ fun VaultNavGraph(appContainer: VaultAppContainer) {
         )
       }
     }
+  }
+
+  if (showStandalonePasswordGenerator) {
+    PasswordGeneratorDialog(
+      clipboardAutoClearEnabled = clipboardAutoClearEnabled,
+      onDismiss = { showStandalonePasswordGenerator = false },
+      onCreateCredentialWithPassword = { generated ->
+        pendingGeneratedPassword = generated
+        showStandalonePasswordGenerator = false
+        navController.navigate(VaultRoutes.ADD_CREDENTIAL)
+      },
+    )
   }
 }

@@ -5,8 +5,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
+import com.example.data.documents.DocumentExpiryNotificationScheduler
 import com.example.data.documents.DocumentFileStorage
 import com.example.data.documents.DocumentRepository
+import com.example.data.documents.NoOpDocumentExpiryNotificationScheduler
 import com.example.data.security.AuthUnlockResult
 import com.example.data.security.VaultAuthRepository
 import com.example.data.security.VaultCryptoEngine
@@ -250,6 +252,7 @@ data class DocumentsListUiState(
 
 class DocumentsListViewModel(
   private val repository: DocumentRepository,
+  private val notificationScheduler: DocumentExpiryNotificationScheduler = NoOpDocumentExpiryNotificationScheduler,
 ) : ViewModel() {
   private val searchQuery = MutableStateFlow("")
   private val activeFilter = MutableStateFlow<DocumentsListFilter>(DocumentsListFilter.All)
@@ -315,6 +318,8 @@ class DocumentsListViewModel(
             )
         }
 
+      notificationScheduler.syncAll(allDocs)
+
       DocumentsListUiState(
         searchQuery = query,
         activeFilter = filter,
@@ -369,6 +374,7 @@ data class AddEditDocumentUiState(
   val pdfPath: String = "",
   val pdfFileName: String = "",
   val notes: String = "",
+  val notifyOneMonthBefore: Boolean = false,
   val isBusyAttachment: Boolean = false,
   val isSaving: Boolean = false,
   val showNameError: Boolean = false,
@@ -380,6 +386,7 @@ class AddEditDocumentViewModel(
   private val repository: DocumentRepository,
   private val fileStorage: DocumentFileStorage? = null,
   private val documentId: String? = null,
+  private val notificationScheduler: DocumentExpiryNotificationScheduler = NoOpDocumentExpiryNotificationScheduler,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(AddEditDocumentUiState(isEditMode = !documentId.isNullOrBlank()))
   val uiState: StateFlow<AddEditDocumentUiState> = _uiState.asStateFlow()
@@ -424,6 +431,7 @@ class AddEditDocumentViewModel(
               pdfPath = existing.pdfPath,
               pdfFileName = existing.pdfFileName,
               notes = existing.notes,
+              notifyOneMonthBefore = existing.notifyOneMonthBefore && existing.expiryDateMillis != null,
             )
           }
         }
@@ -456,7 +464,18 @@ class AddEditDocumentViewModel(
   }
 
   fun onExpiryDateSelected(millis: Long?) {
-    _uiState.update { it.copy(expiryDateMillis = millis) }
+    _uiState.update {
+      it.copy(
+        expiryDateMillis = millis,
+        notifyOneMonthBefore = if (millis == null) false else it.notifyOneMonthBefore,
+      )
+    }
+  }
+
+  fun onNotifyOneMonthBeforeChanged(enabled: Boolean) {
+    _uiState.update { state ->
+      state.copy(notifyOneMonthBefore = enabled && state.expiryDateMillis != null)
+    }
   }
 
   fun onAuthorityChange(value: String) {
@@ -625,7 +644,7 @@ class AddEditDocumentViewModel(
 
     _uiState.update { it.copy(isSaving = true) }
     viewModelScope.launch {
-      repository.saveDocument(
+      val docToSave =
         VaultDocument(
           id = targetId,
           name = trimmedName,
@@ -642,10 +661,12 @@ class AddEditDocumentViewModel(
           pdfPath = current.pdfPath,
           pdfFileName = if (current.pdfPath.isNotBlank()) current.pdfFileName else "",
           notes = current.notes.trim(),
+          notifyOneMonthBefore = current.notifyOneMonthBefore && current.expiryDateMillis != null,
           createdAtMillis = existingCreatedAtMillis ?: now,
           updatedAtMillis = now,
         )
-      )
+      repository.saveDocument(docToSave)
+      notificationScheduler.syncForDocument(docToSave)
       _uiState.update { it.copy(isSaving = false) }
       onSaved()
     }
@@ -704,6 +725,7 @@ class DocumentDetailViewModel(
   private val documentId: String,
   private val repository: DocumentRepository,
   private val fileStorage: DocumentFileStorage? = null,
+  private val notificationScheduler: DocumentExpiryNotificationScheduler = NoOpDocumentExpiryNotificationScheduler,
 ) : ViewModel() {
   private val modalState = MutableStateFlow(DocumentDetailModalState())
 
@@ -1020,6 +1042,7 @@ class DocumentDetailViewModel(
     modalState.update { it.copy(showDeleteDialog = false) }
     viewModelScope.launch {
       repository.deleteDocument(documentId)
+      notificationScheduler.cancelForDocument(documentId)
       onDeleted()
     }
   }

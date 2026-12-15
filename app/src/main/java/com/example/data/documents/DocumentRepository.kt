@@ -50,6 +50,7 @@ internal data class VaultDocumentPayloadDto(
   val pdfPath: String = "",
   val pdfFileName: String = "",
   val notes: String = "",
+  val notifyOneMonthBefore: Boolean = false,
   val createdAtMillis: Long = 0L,
   val updatedAtMillis: Long = 0L,
 )
@@ -74,6 +75,7 @@ internal object DocumentPayloadCodec {
         pdfPath = document.pdfPath,
         pdfFileName = document.pdfFileName,
         notes = document.notes,
+        notifyOneMonthBefore = document.notifyOneMonthBefore,
         createdAtMillis = document.createdAtMillis,
         updatedAtMillis = document.updatedAtMillis,
       )
@@ -98,6 +100,7 @@ internal object DocumentPayloadCodec {
       pdfPath = dto.pdfPath,
       pdfFileName = dto.pdfFileName,
       notes = dto.notes,
+      notifyOneMonthBefore = dto.notifyOneMonthBefore,
       createdAtMillis = dto.createdAtMillis,
       updatedAtMillis = dto.updatedAtMillis,
     )

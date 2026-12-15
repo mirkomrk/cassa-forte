@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.CredentialRepository
+import com.example.data.documents.DocumentExpiryNotificationScheduler
 import com.example.data.documents.DocumentRepository
+import com.example.data.documents.NoOpDocumentExpiryNotificationScheduler
 import com.example.data.security.AuthUnlockResult
 import com.example.data.security.BackupDecryptResult
 import com.example.data.security.RestoreMergeMode
@@ -103,6 +105,7 @@ class AuthViewModel(
   private val backupManager: VaultBackupManager? = null,
   private val walletRepository: WalletRepository? = null,
   private val documentRepository: DocumentRepository? = null,
+  private val documentNotificationScheduler: DocumentExpiryNotificationScheduler = NoOpDocumentExpiryNotificationScheduler,
 ) : ViewModel() {
 
   private val _setupState =
@@ -762,6 +765,7 @@ class AuthViewModel(
       credentialRepository?.wipeAllData()
       walletRepository?.wipeAllCards()
       documentRepository?.wipeAllDocuments()
+      documentNotificationScheduler.cancelAll()
       authRepository.resetAllAuthAndKeys()
       val newMasterKey = authRepository.setupInitialAuth(pin = pinChars)
       sessionManager.unlockWithKey(newMasterKey)
@@ -799,6 +803,7 @@ class AuthViewModel(
       credentialRepository?.wipeAllData()
       walletRepository?.wipeAllCards()
       documentRepository?.wipeAllDocuments()
+      documentNotificationScheduler.cancelAll()
       authRepository.resetAllAuthAndKeys()
       pendingRecoveryBackupUri = null
       pendingRestoredEntries = null

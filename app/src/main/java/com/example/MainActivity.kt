@@ -72,6 +72,7 @@ class MainActivity : FragmentActivity() {
           backupManager = appContainer.backupManager,
           walletRepository = appContainer.walletRepository,
           documentRepository = appContainer.documentRepository,
+          documentNotificationScheduler = appContainer.documentExpiryNotificationScheduler,
         )
       val authViewModel: AuthViewModel = viewModel(factory = authFactory)
       val setupState by authViewModel.setupState.collectAsStateWithLifecycle()

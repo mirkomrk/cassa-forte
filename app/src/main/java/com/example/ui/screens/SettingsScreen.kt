@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -22,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -49,7 +53,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,7 +74,9 @@ import com.example.model.SavedCustomTheme
 import com.example.model.ThemeColorSlot
 import com.example.model.ThemePreference
 import com.example.model.ThemePreset
+import com.example.model.ThemeTransferCodec
 import com.example.ui.components.ColorPickerDialog
+import com.example.ui.components.LocalExternalPickerActive
 import com.example.ui.components.SavedThemeDialogHost
 import com.example.ui.components.SecurityActionDialog
 import com.example.ui.components.ThemeCustomizationSection
@@ -78,6 +88,10 @@ import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.LockAuthMethod
 import com.example.ui.viewmodel.SecurityAction
 import com.example.ui.viewmodel.SettingsUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import javax.crypto.Cipher
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,13 +139,75 @@ fun SettingsScreen(
   onOpenBackup: () -> Unit,
   onOpenUpdates: () -> Unit,
   onBack: () -> Unit,
+  onExportCurrentThemeJson: (String) -> Pair<String, String> = { name ->
+    ThemeTransferCodec.suggestedFileName(name) to ""
+  },
+  onExportSavedThemeJson: (String) -> Pair<String, String>? = { null },
+  onImportThemeJson: (String) -> Unit = {},
+  onThemeExportFeedback: (Boolean) -> Unit = {},
+  onOpenPasswordGenerator: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val customColors = VaultThemeColors.current
   val snackbarHostState = remember { SnackbarHostState() }
+  val coroutineScope = rememberCoroutineScope()
+  val setExternalPickerActive = LocalExternalPickerActive.current
   val enrollTitle = stringResource(R.string.auth_biometric_enroll_title)
   val enrollSubtitle = stringResource(R.string.auth_biometric_enroll_subtitle)
   val cancelLabel = stringResource(R.string.auth_biometric_negative_cancel)
+  val defaultThemeExportName = stringResource(R.string.custom_theme_export_default_name)
+  var pendingThemeExportJson by remember { mutableStateOf<String?>(null) }
+
+  val themeExportLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+      setExternalPickerActive(false)
+      val payload = pendingThemeExportJson
+      pendingThemeExportJson = null
+      if (uri != null && !payload.isNullOrBlank()) {
+        coroutineScope.launch {
+          val ok =
+            withContext(Dispatchers.IO) {
+              runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { stream ->
+                  stream.write(payload.toByteArray(Charsets.UTF_8))
+                  stream.flush()
+                } != null
+              }.getOrDefault(false)
+            }
+          onThemeExportFeedback(ok)
+        }
+      }
+    }
+
+  val themeImportLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+      setExternalPickerActive(false)
+      if (uri != null) {
+        coroutineScope.launch {
+          val json =
+            withContext(Dispatchers.IO) {
+              runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                  val buffer = ByteArrayOutputStream()
+                  val chunk = ByteArray(4096)
+                  var total = 0
+                  while (true) {
+                    val read = input.read(chunk)
+                    if (read <= 0) break
+                    total += read
+                    if (total > ThemeTransferCodec.MAX_THEME_JSON_BYTES) {
+                      return@use null
+                    }
+                    buffer.write(chunk, 0, read)
+                  }
+                  buffer.toString(Charsets.UTF_8.name())
+                }
+              }.getOrNull()
+            }
+          onImportThemeJson(json.orEmpty())
+        }
+      }
+    }
 
   val snackbarMsgFromRes =
     uiState.snackbarMessageRes?.let { resId ->
@@ -193,6 +269,39 @@ fun SettingsScreen(
           onDuplicateSavedTheme = onDuplicateSavedTheme,
           onDeleteSavedTheme = onDeleteSavedTheme,
           onResetFullPalette = onResetFullPalette,
+          onExportCurrentTheme = {
+            val (suggestedName, json) = onExportCurrentThemeJson(defaultThemeExportName)
+            pendingThemeExportJson = json
+            setExternalPickerActive(true)
+            runCatching { themeExportLauncher.launch(suggestedName) }.onFailure {
+              setExternalPickerActive(false)
+              pendingThemeExportJson = null
+              onThemeExportFeedback(false)
+            }
+          },
+          onImportTheme = {
+            setExternalPickerActive(true)
+            runCatching {
+              themeImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            }.onFailure {
+              setExternalPickerActive(false)
+            }
+          },
+          onExportSavedTheme = { savedTheme ->
+            val exported = onExportSavedThemeJson(savedTheme.id)
+            if (exported == null) {
+              onThemeExportFeedback(false)
+            } else {
+              val (suggestedName, json) = exported
+              pendingThemeExportJson = json
+              setExternalPickerActive(true)
+              runCatching { themeExportLauncher.launch(suggestedName) }.onFailure {
+                setExternalPickerActive(false)
+                pendingThemeExportJson = null
+                onThemeExportFeedback(false)
+              }
+            }
+          },
         )
 
         // Security section
@@ -378,6 +487,16 @@ fun SettingsScreen(
               checked = uiState.clipboardClearPreviewEnabled,
               onCheckedChange = onClipboardClearPreviewChanged,
               testTag = "settings_clipboard_switch",
+            )
+
+            HorizontalDivider(color = customColors.border)
+
+            SettingsActionRow(
+              icon = Icons.Outlined.AutoAwesome,
+              title = stringResource(R.string.settings_password_generator_title),
+              subtitle = stringResource(R.string.settings_password_generator_desc),
+              onClick = onOpenPasswordGenerator,
+              testTag = "settings_password_generator_row",
             )
           }
         }

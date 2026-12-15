@@ -9,6 +9,7 @@ import com.example.model.CustomThemePalette
 import com.example.model.ThemeColorSlot
 import com.example.model.ThemePreference
 import com.example.model.ThemePresets
+import com.example.model.ThemeTransferCodec
 import com.example.ui.theme.ThemeContrastChecker
 import com.example.ui.theme.toMaterialColorScheme
 import com.example.ui.viewmodel.SettingsViewModel
@@ -344,6 +345,78 @@ class VaultThemeCustomizationTest {
       advanceUntilIdle()
       assertEquals(1, prefsRepo.savedCustomThemes.value.size)
       assertEquals(ThemePreference.LIGHT, prefsRepo.themePreference.value)
+    }
+
+  @Test
+  fun `ThemeTransferCodec roundtrips export and import json and rejects invalid payloads`() {
+    val light = ThemePresets.ALL.first { it.id == "navy" }.lightPalette
+    val dark = ThemePresets.ALL.first { it.id == "navy" }.darkPalette
+    val json = ThemeTransferCodec.encodeExportPackage("Blu Notte", light, dark, exportedAtMillis = 123456789L)
+
+    val decoded = ThemeTransferCodec.decodeImportPackage(json)
+    assertNotNull(decoded)
+    assertEquals("Blu Notte", decoded!!.name)
+    assertEquals(light, decoded.lightPalette)
+    assertEquals(dark, decoded.darkPalette)
+    assertEquals("blu_notte.cassafortetheme.json", ThemeTransferCodec.suggestedFileName("Blu Notte!"))
+
+    // Reject wrong format, wrong version, invalid hex, blank name, oversized JSON
+    assertNull(ThemeTransferCodec.decodeImportPackage(""))
+    assertNull(ThemeTransferCodec.decodeImportPackage(json.replace("CASSAFORTE_THEME_V1", "OTHER_FORMAT")))
+    assertNull(ThemeTransferCodec.decodeImportPackage(json.replace("\"version\": 1", "\"version\": 99")))
+    assertNull(ThemeTransferCodec.decodeImportPackage(json.replace(ThemeContrastChecker.formatHex(light.backgroundArgb), "#ZZZZZZ")))
+    assertNull(ThemeTransferCodec.decodeImportPackage(json.replace("\"name\": \"Blu Notte\"", "\"name\": \"   \"")))
+    val oversized = json + " ".repeat(ThemeTransferCodec.MAX_THEME_JSON_BYTES + 16)
+    assertNull(ThemeTransferCodec.decodeImportPackage(oversized))
+  }
+
+  @Test
+  fun `InMemoryAppPreferencesRepository and SettingsViewModel export active or saved theme and import with duplicate disambiguation`() =
+    runTest(testDispatcher) {
+      val prefsRepo = InMemoryAppPreferencesRepository()
+      val authRepo =
+        VaultAuthRepository(
+          storage = com.example.data.security.InMemoryAuthStorage(),
+          pbkdf2Iterations = 1_000,
+        )
+      val sessionManager = VaultSessionManager(authRepository = authRepo)
+      val viewModel = SettingsViewModel(prefsRepo, authRepo, sessionManager)
+
+      val sage = ThemePresets.ALL.first { it.id == "sage" }
+      prefsRepo.setDynamicColorEnabled(false)
+      prefsRepo.setPalette(isDark = false, palette = sage.lightPalette)
+      prefsRepo.setPalette(isDark = true, palette = sage.darkPalette)
+
+      val (activeFile, activeJson) = viewModel.exportActiveThemePackage("Tema Salvia")
+      assertEquals("tema_salvia.cassafortetheme.json", activeFile)
+      val parsedActive = ThemeTransferCodec.decodeImportPackage(activeJson)
+      assertNotNull(parsedActive)
+      assertEquals(sage.lightPalette, parsedActive!!.lightPalette)
+      assertEquals(sage.darkPalette, parsedActive.darkPalette)
+
+      // Reset current theme and import activeJson back via ViewModel
+      prefsRepo.resetPaletteToDefault(isDark = false)
+      prefsRepo.resetPaletteToDefault(isDark = true)
+      viewModel.importCustomThemeFromJson(activeJson)
+      advanceUntilIdle()
+
+      assertEquals(1, prefsRepo.savedCustomThemes.value.size)
+      assertEquals("Tema Salvia", prefsRepo.savedCustomThemes.value.first().name)
+      assertEquals(sage.lightPalette, prefsRepo.lightPalette.value)
+      assertEquals(sage.darkPalette, prefsRepo.darkPalette.value)
+
+      // Importing again with the same name auto-disambiguates case-insensitively
+      viewModel.importCustomThemeFromJson(activeJson.replace("Tema Salvia", "tema salvia"))
+      advanceUntilIdle()
+      assertEquals(2, prefsRepo.savedCustomThemes.value.size)
+      assertTrue(prefsRepo.savedCustomThemes.value.any { it.name == "tema salvia (2)" })
+
+      // Export specific saved theme by ID
+      val savedId = prefsRepo.savedCustomThemes.value.first().id
+      val savedExport = viewModel.exportSavedThemePackage(savedId)
+      assertNotNull(savedExport)
+      assertTrue(savedExport!!.first.endsWith(".cassafortetheme.json"))
+      assertNotNull(ThemeTransferCodec.decodeImportPackage(savedExport.second))
     }
 
   private fun androidx.compose.ui.graphics.Color.toArgbLong(): Long {

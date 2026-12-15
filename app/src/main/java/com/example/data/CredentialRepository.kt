@@ -83,6 +83,12 @@ interface AppPreferencesRepository {
   ): SavedCustomTheme?
   fun duplicateSavedCustomTheme(id: String, copyNameFormatter: (String) -> String = { "$it (copia)" }): SavedCustomTheme?
   fun deleteSavedCustomTheme(id: String): SavedCustomTheme?
+  fun importCustomTheme(
+    name: String,
+    light: CustomThemePalette,
+    dark: CustomThemePalette,
+    applyImmediately: Boolean = true,
+  ): SavedCustomTheme?
   fun setClipboardAutoClearEnabled(enabled: Boolean)
   fun setGithubRepositorySlug(slug: String)
 }
@@ -96,6 +102,22 @@ internal object SavedCustomThemeCodec {
   fun decode(raw: String?): List<SavedCustomTheme> {
     if (raw.isNullOrBlank()) return emptyList()
     return runCatching { adapter.fromJson(raw)?.items.orEmpty() }.getOrDefault(emptyList())
+  }
+
+  fun resolveUniqueThemeName(rawName: String, existing: List<SavedCustomTheme>): String {
+    val base = rawName.trim().take(com.example.model.ThemeTransferCodec.MAX_THEME_NAME_LENGTH)
+    if (base.isEmpty()) return ""
+    val existingNames = existing.map { it.name.trim().lowercase() }.toSet()
+    if (base.lowercase() !in existingNames) return base
+    var counter = 2
+    while (counter < 1000) {
+      val suffix = " ($counter)"
+      val maxBaseLen = (com.example.model.ThemeTransferCodec.MAX_THEME_NAME_LENGTH - suffix.length).coerceAtLeast(1)
+      val candidate = "${base.take(maxBaseLen)}$suffix"
+      if (candidate.lowercase() !in existingNames) return candidate
+      counter++
+    }
+    return "$base (${UUID.randomUUID().toString().take(4)})"
   }
 }
 
@@ -677,6 +699,32 @@ class DataStoreAppPreferencesRepository(
     return target
   }
 
+  override fun importCustomTheme(
+    name: String,
+    light: CustomThemePalette,
+    dark: CustomThemePalette,
+    applyImmediately: Boolean,
+  ): SavedCustomTheme? {
+    val uniqueName = SavedCustomThemeCodec.resolveUniqueThemeName(name, _savedCustomThemes.value)
+    if (uniqueName.isEmpty()) return null
+    val created =
+      SavedCustomTheme.create(
+        id = UUID.randomUUID().toString(),
+        name = uniqueName,
+        light = light,
+        dark = dark,
+      )
+    hasLocalMutation = true
+    _savedCustomThemes.update { listOf(created) + it }
+    if (applyImmediately) {
+      _lightPalette.value = light
+      _darkPalette.value = dark
+      _dynamicColorEnabled.value = false
+    }
+    schedulePersist()
+    return created
+  }
+
   override fun setClipboardAutoClearEnabled(enabled: Boolean) {
     hasLocalMutation = true
     _clipboardAutoClearEnabled.value = enabled
@@ -911,6 +959,31 @@ class SharedPrefsAppPreferencesRepository(context: Context) : AppPreferencesRepo
     return target
   }
 
+  override fun importCustomTheme(
+    name: String,
+    light: CustomThemePalette,
+    dark: CustomThemePalette,
+    applyImmediately: Boolean,
+  ): SavedCustomTheme? {
+    val uniqueName = SavedCustomThemeCodec.resolveUniqueThemeName(name, _savedCustomThemes.value)
+    if (uniqueName.isEmpty()) return null
+    val created =
+      SavedCustomTheme.create(
+        id = UUID.randomUUID().toString(),
+        name = uniqueName,
+        light = light,
+        dark = dark,
+      )
+    val next = listOf(created) + _savedCustomThemes.value
+    _savedCustomThemes.value = next
+    prefs.edit().putString(KEY_SAVED_THEMES, SavedCustomThemeCodec.encode(next)).apply()
+    if (applyImmediately) {
+      setPalette(isDark = false, palette = light)
+      setPalette(isDark = true, palette = dark)
+    }
+    return created
+  }
+
   override fun setClipboardAutoClearEnabled(enabled: Boolean) {
     prefs.edit().putBoolean(KEY_CLIPBOARD_AUTO_CLEAR, enabled).apply()
     _clipboardAutoClearEnabled.value = enabled
@@ -1073,6 +1146,30 @@ class InMemoryAppPreferencesRepository(
     val target = _savedCustomThemes.value.firstOrNull { it.id == id } ?: return null
     _savedCustomThemes.update { current -> current.filterNot { it.id == id } }
     return target
+  }
+
+  override fun importCustomTheme(
+    name: String,
+    light: CustomThemePalette,
+    dark: CustomThemePalette,
+    applyImmediately: Boolean,
+  ): SavedCustomTheme? {
+    val uniqueName = SavedCustomThemeCodec.resolveUniqueThemeName(name, _savedCustomThemes.value)
+    if (uniqueName.isEmpty()) return null
+    val created =
+      SavedCustomTheme.create(
+        id = UUID.randomUUID().toString(),
+        name = uniqueName,
+        light = light,
+        dark = dark,
+      )
+    _savedCustomThemes.update { listOf(created) + it }
+    if (applyImmediately) {
+      _lightPalette.value = light
+      _darkPalette.value = dark
+      _dynamicColorEnabled.value = false
+    }
+    return created
   }
 
   override fun setClipboardAutoClearEnabled(enabled: Boolean) {

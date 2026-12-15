@@ -2,7 +2,10 @@ package com.example.model
 
 import androidx.annotation.StringRes
 import com.example.R
+import com.example.ui.theme.ThemeContrastChecker
 import com.squareup.moshi.JsonClass
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 
 enum class ThemeColorSlot(@StringRes val labelRes: Int) {
   PRIMARY_BUTTON(R.string.color_slot_primary_button),
@@ -278,3 +281,131 @@ data class SavedCustomTheme(
 data class SavedCustomThemeListDto(
   val items: List<SavedCustomTheme> = emptyList(),
 )
+
+@JsonClass(generateAdapter = true)
+data class ExportedThemePaletteHex(
+  val primaryButton: String,
+  val secondary: String,
+  val primaryText: String,
+  val secondaryText: String,
+  val selectedButton: String,
+  val selectedButtonText: String,
+  val border: String,
+  val icon: String,
+  val background: String,
+  val surface: String,
+) {
+  fun toPaletteOrNull(): CustomThemePalette? {
+    val pb = ThemeContrastChecker.parseHexOrNull(primaryButton) ?: return null
+    val sec = ThemeContrastChecker.parseHexOrNull(secondary) ?: return null
+    val pt = ThemeContrastChecker.parseHexOrNull(primaryText) ?: return null
+    val st = ThemeContrastChecker.parseHexOrNull(secondaryText) ?: return null
+    val sb = ThemeContrastChecker.parseHexOrNull(selectedButton) ?: return null
+    val sbt = ThemeContrastChecker.parseHexOrNull(selectedButtonText) ?: return null
+    val br = ThemeContrastChecker.parseHexOrNull(border) ?: return null
+    val ic = ThemeContrastChecker.parseHexOrNull(icon) ?: return null
+    val bg = ThemeContrastChecker.parseHexOrNull(background) ?: return null
+    val sf = ThemeContrastChecker.parseHexOrNull(surface) ?: return null
+    return CustomThemePalette(
+      primaryButtonArgb = pb,
+      secondaryArgb = sec,
+      primaryTextArgb = pt,
+      secondaryTextArgb = st,
+      selectedButtonArgb = sb,
+      selectedButtonTextArgb = sbt,
+      borderArgb = br,
+      iconArgb = ic,
+      backgroundArgb = bg,
+      surfaceArgb = sf,
+    )
+  }
+
+  companion object {
+    fun fromPalette(palette: CustomThemePalette): ExportedThemePaletteHex =
+      ExportedThemePaletteHex(
+        primaryButton = ThemeContrastChecker.formatHex(palette.primaryButtonArgb),
+        secondary = ThemeContrastChecker.formatHex(palette.secondaryArgb),
+        primaryText = ThemeContrastChecker.formatHex(palette.primaryTextArgb),
+        secondaryText = ThemeContrastChecker.formatHex(palette.secondaryTextArgb),
+        selectedButton = ThemeContrastChecker.formatHex(palette.selectedButtonArgb),
+        selectedButtonText = ThemeContrastChecker.formatHex(palette.selectedButtonTextArgb),
+        border = ThemeContrastChecker.formatHex(palette.borderArgb),
+        icon = ThemeContrastChecker.formatHex(palette.iconArgb),
+        background = ThemeContrastChecker.formatHex(palette.backgroundArgb),
+        surface = ThemeContrastChecker.formatHex(palette.surfaceArgb),
+      )
+  }
+}
+
+@JsonClass(generateAdapter = true)
+data class ExportedCustomThemePackage(
+  val format: String = ThemeTransferCodec.THEME_FORMAT_V1,
+  val version: Int = ThemeTransferCodec.THEME_VERSION_V1,
+  val name: String,
+  val exportedAtMillis: Long = System.currentTimeMillis(),
+  val light: ExportedThemePaletteHex,
+  val dark: ExportedThemePaletteHex,
+)
+
+data class ImportedCustomThemeData(
+  val name: String,
+  val lightPalette: CustomThemePalette,
+  val darkPalette: CustomThemePalette,
+)
+
+object ThemeTransferCodec {
+  const val THEME_FORMAT_V1 = "CASSAFORTE_THEME_V1"
+  const val THEME_VERSION_V1 = 1
+  const val MAX_THEME_JSON_BYTES = 64 * 1024
+  const val MAX_THEME_NAME_LENGTH = 60
+
+  private val moshi: Moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+  private val adapter = moshi.adapter(ExportedCustomThemePackage::class.java).indent("  ")
+
+  fun encodeExportPackage(
+    name: String,
+    light: CustomThemePalette,
+    dark: CustomThemePalette,
+    exportedAtMillis: Long = System.currentTimeMillis(),
+  ): String {
+    val cleanName = name.trim().ifBlank { "Tema Cassa Forte" }.take(MAX_THEME_NAME_LENGTH)
+    return adapter.toJson(
+      ExportedCustomThemePackage(
+        format = THEME_FORMAT_V1,
+        version = THEME_VERSION_V1,
+        name = cleanName,
+        exportedAtMillis = exportedAtMillis,
+        light = ExportedThemePaletteHex.fromPalette(light),
+        dark = ExportedThemePaletteHex.fromPalette(dark),
+      )
+    )
+  }
+
+  fun decodeImportPackage(json: String): ImportedCustomThemeData? {
+    if (json.isBlank()) return null
+    if (json.toByteArray(Charsets.UTF_8).size > MAX_THEME_JSON_BYTES) return null
+    val pkg = runCatching { adapter.fromJson(json) }.getOrNull() ?: return null
+    if (pkg.format != THEME_FORMAT_V1 || pkg.version != THEME_VERSION_V1) return null
+    val cleanName = pkg.name.trim().take(MAX_THEME_NAME_LENGTH)
+    if (cleanName.isEmpty()) return null
+    val light = pkg.light.toPaletteOrNull() ?: return null
+    val dark = pkg.dark.toPaletteOrNull() ?: return null
+    return ImportedCustomThemeData(
+      name = cleanName,
+      lightPalette = light,
+      darkPalette = dark,
+    )
+  }
+
+  fun suggestedFileName(name: String): String {
+    val slug =
+      name
+        .trim()
+        .lowercase()
+        .replace(Regex("[^a-z0-9]+"), "_")
+        .trim('_')
+        .take(40)
+        .ifEmpty { "tema_cassaforte" }
+    return "$slug.cassafortetheme.json"
+  }
+}

@@ -1,6 +1,11 @@
 package com.example.ui.screens.documents
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -27,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -44,6 +50,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -51,17 +58,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.model.DocumentType
 import com.example.ui.components.VaultPrimaryButton
@@ -74,6 +84,7 @@ import com.example.ui.components.documents.rememberSafePdfPickerLauncher
 import com.example.ui.components.rememberSafeImagePickerLauncher
 import com.example.ui.theme.VaultThemeColors
 import com.example.ui.viewmodel.AddEditDocumentUiState
+import kotlinx.coroutines.launch
 
 private enum class DocumentCameraSide {
   FRONT,
@@ -108,12 +119,29 @@ fun AddEditDocumentScreen(
   onConsumeFeedbackError: () -> Unit,
   onSaveClick: () -> Unit,
   onBack: () -> Unit,
+  onNotifyOneMonthBeforeChanged: (Boolean) -> Unit = {},
 ) {
   val customColors = VaultThemeColors.current
+  val context = LocalContext.current
+  val coroutineScope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
+  val permissionDeniedMessage = stringResource(R.string.doc_notify_permission_denied)
 
   var cameraTarget by remember { mutableStateOf<DocumentCameraSide?>(null) }
   var dateTarget by remember { mutableStateOf<DocumentDateTarget?>(null) }
+
+  val notificationPermissionLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted) {
+        onNotifyOneMonthBeforeChanged(true)
+      } else {
+        onNotifyOneMonthBeforeChanged(false)
+        coroutineScope.launch {
+          snackbarHostState.currentSnackbarData?.dismiss()
+          snackbarHostState.showSnackbar(permissionDeniedMessage)
+        }
+      }
+    }
 
   val launchFrontGallery = rememberSafeImagePickerLauncher(onImagePicked = onFrontImagePicked)
   val launchBackGallery = rememberSafeImagePickerLauncher(onImagePicked = onBackImagePicked)
@@ -313,6 +341,71 @@ fun AddEditDocumentScreen(
             onClear = { onExpiryDateSelected(null) },
             modifier = Modifier.weight(1f).testTag("doc_expiry_date_btn"),
           )
+        }
+
+        // 1-month-before renewal notification toggle
+        val hasExpiryDate = uiState.expiryDateMillis != null
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = customColors.surface,
+          border = BorderStroke(1.dp, customColors.border),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.NotificationsActive,
+              contentDescription = null,
+              tint = if (hasExpiryDate) customColors.icon else customColors.secondaryText,
+              modifier = Modifier.size(22.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(
+              modifier = Modifier.weight(1f),
+              verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+              Text(
+                text = stringResource(R.string.doc_notify_one_month_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (hasExpiryDate) customColors.primaryText else customColors.secondaryText,
+              )
+              Text(
+                text =
+                  stringResource(
+                    if (hasExpiryDate) R.string.doc_notify_one_month_desc
+                    else R.string.doc_notify_requires_expiry
+                  ),
+                style = MaterialTheme.typography.bodySmall,
+                color = customColors.secondaryText,
+              )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Switch(
+              checked = uiState.notifyOneMonthBefore && hasExpiryDate,
+              enabled = hasExpiryDate,
+              onCheckedChange = { enable ->
+                if (!enable) {
+                  onNotifyOneMonthBeforeChanged(false)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                  val granted =
+                    ContextCompat.checkSelfPermission(
+                      context,
+                      Manifest.permission.POST_NOTIFICATIONS,
+                    ) == PackageManager.PERMISSION_GRANTED
+                  if (granted) {
+                    onNotifyOneMonthBeforeChanged(true)
+                  } else {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                  }
+                } else {
+                  onNotifyOneMonthBeforeChanged(true)
+                }
+              },
+              modifier = Modifier.testTag("doc_notify_one_month_switch"),
+            )
+          }
         }
 
         // Front Image Card

@@ -75,6 +75,7 @@ fun DashboardScreen(
   onSettingsClick: () -> Unit,
   onWalletClick: (() -> Unit)? = null,
   onDocumentsClick: (() -> Unit)? = null,
+  onOpenPasswordGenerator: (() -> Unit)? = null,
 ) {
   val customColors = VaultThemeColors.current
   val fabContentColor =
@@ -87,6 +88,7 @@ fun DashboardScreen(
       VaultDashboardTopBar(
         onOpenBackup = onBackupClick,
         onOpenSettings = onSettingsClick,
+        onOpenPasswordGenerator = onOpenPasswordGenerator,
       )
     },
   ) { innerPadding ->

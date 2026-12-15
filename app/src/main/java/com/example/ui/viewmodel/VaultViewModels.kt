@@ -9,8 +9,10 @@ import com.example.R
 import com.example.data.AppPreferencesRepository
 import com.example.data.CredentialRepository
 import com.example.data.VaultMetaStore
+import com.example.data.documents.DocumentExpiryNotificationScheduler
 import com.example.data.documents.DocumentFileStorage
 import com.example.data.documents.DocumentRepository
+import com.example.data.documents.NoOpDocumentExpiryNotificationScheduler
 import com.example.data.icons.IconPackEntry
 import com.example.data.icons.IconPackInfo
 import com.example.data.icons.IconPackProvider
@@ -380,16 +382,14 @@ class AddCredentialViewModel(
     _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
   }
 
-  fun fillSuggestedPreviewPassword() {
-    val samples =
-      listOf(
-        "Vlt#94kM!2pQz7",
-        "Ax7!mR49@wLp2Q",
-        "K9\$vT31#nBx8Ym",
-        "Zr4@pW82!nKd6Q",
+  fun applyGeneratedPassword(password: String) {
+    _uiState.update {
+      it.copy(
+        password = password,
+        isPasswordVisible = true,
+        showValidationError = false,
       )
-    val next = samples.firstOrNull { it != _uiState.value.password } ?: samples.first()
-    _uiState.update { it.copy(password = next, isPasswordVisible = true, showValidationError = false) }
+    }
   }
 
   fun saveCredential(onSaved: () -> Unit) {
@@ -727,6 +727,7 @@ class VaultViewModelFactory(
   private val appContext: Context? = null,
   private val privateServerRepository: PrivateServerRepository? = null,
   private val remoteBackupTransport: RemoteBackupTransport? = null,
+  private val documentNotificationScheduler: DocumentExpiryNotificationScheduler = NoOpDocumentExpiryNotificationScheduler,
 ) : ViewModelProvider.Factory {
   @Suppress("UNCHECKED_CAST")
   override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -763,6 +764,7 @@ class VaultViewModelFactory(
           backupManager = backupManager,
           walletRepository = walletRepository,
           documentRepository = documentRepository,
+          documentNotificationScheduler = documentNotificationScheduler,
         ) as T
       modelClass.isAssignableFrom(BackupViewModel::class.java) ->
         BackupViewModel(
@@ -799,18 +801,23 @@ class VaultViewModelFactory(
           sessionManager = requireNotNull(sessionManager),
         ) as T
       modelClass.isAssignableFrom(DocumentsListViewModel::class.java) ->
-        DocumentsListViewModel(repository = requireNotNull(documentRepository)) as T
+        DocumentsListViewModel(
+          repository = requireNotNull(documentRepository),
+          notificationScheduler = documentNotificationScheduler,
+        ) as T
       modelClass.isAssignableFrom(AddEditDocumentViewModel::class.java) ->
         AddEditDocumentViewModel(
           repository = requireNotNull(documentRepository),
           fileStorage = documentFileStorage,
           documentId = documentId,
+          notificationScheduler = documentNotificationScheduler,
         ) as T
       modelClass.isAssignableFrom(DocumentDetailViewModel::class.java) ->
         DocumentDetailViewModel(
           documentId = requireNotNull(documentId),
           repository = requireNotNull(documentRepository),
           fileStorage = documentFileStorage,
+          notificationScheduler = documentNotificationScheduler,
         ) as T
       else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -253,6 +254,26 @@ fun DocumentDetailScreen(
               expiryDateMillis = doc.expiryDateMillis,
               showValidState = true,
             )
+
+            if (doc.notifyOneMonthBefore && doc.expiryDateMillis != null) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.testTag("doc_detail_notify_badge"),
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.NotificationsActive,
+                  contentDescription = null,
+                  tint = customColors.icon,
+                  modifier = Modifier.size(16.dp),
+                )
+                Text(
+                  text = stringResource(R.string.doc_notify_active_badge),
+                  style = MaterialTheme.typography.labelMedium,
+                  color = customColors.secondaryText,
+                )
+              }
+            }
           }
         }
 

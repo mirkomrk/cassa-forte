@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.example.data.CredentialRepository
 import com.example.data.VaultMetaStore
+import com.example.data.documents.DocumentExpiryNotificationScheduler
 import com.example.data.documents.DocumentFileStorage
 import com.example.data.documents.DocumentRepository
 import com.example.data.icons.IconStorageManager
@@ -91,6 +92,7 @@ data class BackupDocumentRecord(
   val pdfBase64: String = "",
   val pdfFileName: String = "",
   val notes: String = "",
+  val notifyOneMonthBefore: Boolean? = null,
   val createdAtMillis: Long = 0L,
   val updatedAtMillis: Long = 0L,
 )
@@ -276,6 +278,7 @@ class VaultBackupManager(
   private val walletRepository: WalletRepository? = null,
   private val documentRepository: DocumentRepository? = null,
   private val documentFileStorage: DocumentFileStorage? = null,
+  private val documentNotificationScheduler: DocumentExpiryNotificationScheduler? = null,
 ) {
   private val moshi: Moshi = Moshi.Builder().build()
   private val payloadAdapter = moshi.adapter(BackupPayload::class.java)
@@ -415,6 +418,7 @@ class VaultBackupManager(
               pdfBase64 = pdfB64,
               pdfFileName = doc.pdfFileName,
               notes = doc.notes,
+              notifyOneMonthBefore = if (doc.notifyOneMonthBefore) true else null,
               createdAtMillis = doc.createdAtMillis,
               updatedAtMillis = doc.updatedAtMillis,
             )
@@ -699,6 +703,7 @@ class VaultBackupManager(
                 pdfPath = "",
                 pdfFileName = if (pdfBytes != null) rec.pdfFileName else "",
                 notes = rec.notes,
+                notifyOneMonthBefore = rec.notifyOneMonthBefore == true,
                 createdAtMillis = rec.createdAtMillis,
                 updatedAtMillis = rec.updatedAtMillis,
               )
@@ -948,6 +953,7 @@ class VaultBackupManager(
           RestoreMergeMode.ADD_SKIP_DUPLICATES,
           RestoreMergeMode.ADD_OVERWRITE_DUPLICATES -> docRepo.mergeDocuments(docsToPersist)
         }
+        documentNotificationScheduler?.syncAll(docRepo.getAllDocumentsSnapshot())
       }
 
       BackupOperationResult.Success(itemsToPersist.size + cardsToPersist.size + docsToPersist.size)

@@ -31,8 +31,8 @@ SICUREZZA LOCALE PRIMA DI TUTTO
 • Pulizia automatica degli appunti dopo 30 secondi alla copia di dati sensibili e pulizia immediata al blocco.
 
 PASSWORD E CREDENZIALI IN ORDINE
-• Organizzazione per categorie, ricerca rapida, generatore password e icone da preset, app installate o icon pack compatibili salvate localmente.
-• Temi personalizzati su 10 slot colore (Chiaro / Scuro / Sistema) salvabili con nome, duplicabili e modificabili.
+• Organizzazione per categorie, ricerca rapida, generatore password crittograficamente sicuro (8–64 caratteri, simboli, esclusione caratteri ambigui e indicatore robustezza) per creare password uniche per siti e app, e icone da preset, app installate o icon pack compatibili salvate localmente.
+• Temi personalizzati su 10 slot colore (Chiaro / Scuro / Sistema) salvabili con nome, duplicabili, modificabili, esportabili e importabili tramite file JSON locale.
 
 WALLET — CARTE FEDELTÀ E CARTE SPESA
 • Raccogli tessere dei supermercati, carte carburante, negozi, farmacie e carte fedeltà.
@@ -43,7 +43,7 @@ DOCUMENTI — ARCHIVIO PRIVATO AD ALTA SICUREZZA
 • Conserva in locale copie cifrate di Codice fiscale, Tessera sanitaria, Carta d'identità, Patente di guida, Passaporto e altri documenti personalizzati.
 • Richiede nuovamente PIN, sequenza o biometria all'ingresso della sezione e si riblocca automaticamente all'uscita.
 • Acquisisci fronte e retro con la fotocamera direttamente in memoria (senza salvare copie in galleria), importa immagini o PDF e visualizzali a schermo intero con zoom (pinch-to-zoom) e lettore PDF multipagina.
-• Evidenziazione in-app delle scadenze prossime senza esporre dati nelle notifiche di sistema.
+• Evidenziazione in-app delle scadenze prossime e promemoria locale opzionale 1 mese prima della scadenza con notifica generica che non espone alcun dato sensibile.
 
 BACKUP CIFRATI .VAULT E IMPORT/EXPORT CSV
 • Esporta e ripristina l'intero archivio (credenziali, carte Wallet e documenti con fronte/retro e PDF) in un file .vault protetto da password dedicata (PBKDF2 + AES-256-GCM), con anteprima e gestione duplicati.
@@ -58,10 +58,10 @@ Nessuna pubblicità, nessun tracciamento, nessun cloud proprietario per i tuoi d
 
 ```text
 Novità di Cassa Forte v1.0.0 Beta:
-• Nuova sezione privata Documenti (pulsante centrale): archivio cifrato AES-256-GCM per documenti personali con ri-autenticazione dedicata, acquisizione fronte/retro in RAM, importazione PDF, zoom immagini e avvisi scadenza in-app.
+• Nuova sezione privata Documenti (pulsante centrale): archivio cifrato AES-256-GCM per documenti personali con ri-autenticazione dedicata, acquisizione fronte/retro in RAM, importazione PDF, zoom immagini, avvisi scadenza in-app e promemoria locale opzionale 1 mese prima del rinnovo (senza dati sensibili in notifica).
 • Nuova sezione Wallet: gestione carte fedeltà e tessere con scanner locale QR Code e codici a barre (ML Kit / ZXing).
-• Backup cifrati .vault v4 completi di credenziali, carte Wallet e documenti con allegati.
-• Temi personalizzati salvabili, ricerca aggiornamenti GitHub in-app e protezione anti-screenshot FLAG_SECURE rafforzata.
+• Backup cifrati .vault v4 completi di credenziali, carte Wallet e documenti con allegati, anche su server privato Nextcloud / WebDAV.
+• Generatore password configurabile per siti e app, temi personalizzati salvabili con deposito/importazione, ricerca aggiornamenti GitHub in-app e protezione anti-screenshot FLAG_SECURE rafforzata.
 ```
 
 ---

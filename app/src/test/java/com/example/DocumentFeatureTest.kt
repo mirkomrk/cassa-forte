@@ -1,6 +1,11 @@
 package com.example
 
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -13,6 +18,9 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.InMemoryVaultMetaStore
 import com.example.data.RoomCredentialRepository
+import com.example.data.documents.DocumentExpiryAlarmReceiver
+import com.example.data.documents.DocumentExpiryNotificationConstants
+import com.example.data.documents.DocumentExpiryReminderCalculator
 import com.example.data.documents.DocumentRepository
 import com.example.data.documents.EncryptedDocumentFileStorage
 import com.example.data.documents.InMemoryDocumentFileStorage
@@ -72,9 +80,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.Calendar
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -669,5 +679,170 @@ class DocumentFeatureTest {
     assertArrayEquals(byteArrayOf(11, 22, 33), targetFileStorage.readDecryptedBytes(restoredDoc.frontImagePath))
     assertArrayEquals(byteArrayOf(44, 55, 66), targetFileStorage.readDecryptedBytes(restoredDoc.backImagePath))
     assertArrayEquals(pdfBytes, targetFileStorage.readDecryptedBytes(restoredDoc.pdfPath))
+  }
+
+  @Test
+  fun documentExpiryReminderCalculator_computesThirtyDaysBeforeAtNineAmAndHandlesEdgeCases() {
+    val now = 1_700_000_000_000L
+    val dayMs = 86_400_000L
+
+    // Disabled / missing / already notified / expired -> null
+    assertNull(
+      DocumentExpiryReminderCalculator.computeTriggerAtMillis(
+        expiryDateMillis = now + dayMs * 60,
+        notifyEnabled = false,
+        alreadyNotified = false,
+        nowMillis = now,
+      )
+    )
+    assertNull(
+      DocumentExpiryReminderCalculator.computeTriggerAtMillis(
+        expiryDateMillis = null,
+        notifyEnabled = true,
+        alreadyNotified = false,
+        nowMillis = now,
+      )
+    )
+    assertNull(
+      DocumentExpiryReminderCalculator.computeTriggerAtMillis(
+        expiryDateMillis = now + dayMs * 60,
+        notifyEnabled = true,
+        alreadyNotified = true,
+        nowMillis = now,
+      )
+    )
+    assertNull(
+      DocumentExpiryReminderCalculator.computeTriggerAtMillis(
+        expiryDateMillis = now - dayMs,
+        notifyEnabled = true,
+        alreadyNotified = false,
+        nowMillis = now,
+      )
+    )
+
+    // 90 days ahead -> scheduled ~30 days before expiry at 09:00 local time
+    val futureExpiry = now + dayMs * 90
+    val scheduled =
+      DocumentExpiryReminderCalculator.computeTriggerAtMillis(
+        expiryDateMillis = futureExpiry,
+        notifyEnabled = true,
+        alreadyNotified = false,
+        nowMillis = now,
+      )
+    assertNotNull(scheduled)
+    val scheduledVal = scheduled!!
+    val cal = Calendar.getInstance().apply { timeInMillis = scheduledVal }
+    assertEquals(9, cal.get(Calendar.HOUR_OF_DAY))
+    assertEquals(0, cal.get(Calendar.MINUTE))
+    assertTrue(scheduledVal < futureExpiry)
+    assertTrue(scheduledVal > now)
+
+    // Already inside the 30-day window (10 days before expiry) -> prompt trigger (+15s)
+    val nearExpiry = now + dayMs * 10
+    val prompt =
+      DocumentExpiryReminderCalculator.computeTriggerAtMillis(
+        expiryDateMillis = nearExpiry,
+        notifyEnabled = true,
+        alreadyNotified = false,
+        nowMillis = now,
+      )
+    assertEquals(now + DocumentExpiryReminderCalculator.PROMPT_DELAY_MILLIS, prompt)
+  }
+
+  @Test
+  fun documentExpiryAlarmReceiver_postsPrivacySafeNotificationAndStoresZeroPii() {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    val notificationManager =
+      app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    notificationManager.cancelAll()
+    val shadowNm = Shadows.shadowOf(notificationManager)
+
+    val token = DocumentExpiryReminderCalculator.buildToken("doc-uuid-123", 1_900_000_000_000L)
+    val receiver = DocumentExpiryAlarmReceiver()
+    receiver.onReceive(
+      app,
+      Intent(DocumentExpiryNotificationConstants.ACTION_DOCUMENT_EXPIRY_REMINDER).apply {
+        putExtra(DocumentExpiryNotificationConstants.EXTRA_DOC_TOKEN, token)
+      },
+    )
+
+    val posted = shadowNm.allNotifications
+    assertEquals(1, posted.size)
+    val notification = posted.single()
+    assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
+
+    val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+    val text = notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+    assertTrue(title.isNotBlank())
+    assertTrue(text.isNotBlank())
+    assertFalse(title.contains("doc-uuid-123"))
+    assertFalse(text.contains("doc-uuid-123"))
+    assertFalse(text.contains("Passaporto", ignoreCase = true))
+
+    val prefs =
+      app.getSharedPreferences(DocumentExpiryNotificationConstants.PREFS_NAME, Context.MODE_PRIVATE)
+    val fired =
+      prefs.getStringSet(DocumentExpiryNotificationConstants.KEY_FIRED_TOKENS, emptySet()).orEmpty()
+    assertTrue(token in fired)
+  }
+
+  @Test
+  fun vaultDocument_notifyOneMonthBefore_persistsInRoomAndV4Backup() = runTest {
+    val docDao = InMemoryDocDao()
+    val credDao = InMemoryCredDao()
+    val walletDao = InMemoryWalletDao()
+    val metaStore = InMemoryVaultMetaStore().apply { setDemoSeeded(true) }
+    val authRepo =
+      VaultAuthRepository(
+        storage = InMemoryAuthStorage(),
+        keySealProvider = PassthroughKeySealProvider(),
+        pbkdf2Iterations = 1_000,
+        cryptoDispatcher = testDispatcher,
+      )
+    val mk = authRepo.setupInitialAuth("1357".toCharArray())
+    val sessionManager = VaultSessionManager(authRepo)
+    sessionManager.unlockWithKey(mk)
+
+    val fileStorage = InMemoryDocumentFileStorage()
+    val docRepo = RoomDocumentRepository(docDao, sessionManager, fileStorage, cryptoDispatcher = testDispatcher)
+    val credRepo = RoomCredentialRepository(credDao, sessionManager, metaStore, cryptoDispatcher = testDispatcher)
+    val walletRepo = RoomWalletRepository(walletDao, sessionManager, cryptoDispatcher = testDispatcher)
+
+    val futureExpiry = System.currentTimeMillis() + 60L * 86_400_000L
+    docRepo.saveDocument(
+      VaultDocument(
+        id = "doc-reminder-1",
+        name = "Carta d'Identità",
+        type = DocumentType.IDENTITY_CARD,
+        expiryDateMillis = futureExpiry,
+        notifyOneMonthBefore = true,
+      )
+    )
+    assertTrue(docRepo.documents.first().single().notifyOneMonthBefore)
+
+    val backupManager =
+      VaultBackupManager(
+        context = null,
+        credentialRepository = credRepo,
+        metaStore = metaStore,
+        pbkdf2Iterations = 1_000,
+        ioDispatcher = testDispatcher,
+        cryptoDispatcher = testDispatcher,
+        walletRepository = walletRepo,
+        documentRepository = docRepo,
+        documentFileStorage = fileStorage,
+      )
+    val bytes =
+      backupManager.createEncryptedBackupBytes(
+        credentials = emptyList(),
+        passphrase = "backup-pass-notify".toCharArray(),
+        walletCards = emptyList(),
+        documents = docRepo.getAllDocumentsSnapshot(),
+      )
+    val decrypted =
+      backupManager.decryptBackupBytes(bytes, "backup-pass-notify".toCharArray())
+        as BackupDecryptResult.Success
+    assertTrue(decrypted.documentEntries.single().document.notifyOneMonthBefore)
   }
 }

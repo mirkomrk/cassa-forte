@@ -700,4 +700,48 @@
     <string name="server_remote_downloading">Download in corso…</string>
     <string name="server_export_dialog_title">Invia backup al server</string>
     <string name="server_export_dialog_desc">Scegli una password per cifrare il backup prima dell\'invio al server privato. Senza di essa non potrà essere decifrato.</string>
+
+    <!-- Deposito / Esportazione e Importazione Tema Personalizzato -->
+    <string name="custom_theme_export_current_button">Deposita tema</string>
+    <string name="custom_theme_import_button">Importa tema</string>
+    <string name="custom_theme_export_saved_button">Esporta file tema</string>
+    <string name="custom_theme_export_default_name">Tema Cassa Forte</string>
+    <string name="custom_theme_export_success">Tema personalizzato depositato su file.</string>
+    <string name="custom_theme_export_error">Impossibile esportare il tema personalizzato.</string>
+    <string name="custom_theme_imported_snackbar">Tema \"%1$s\" importato e applicato.</string>
+    <string name="custom_theme_import_error">File tema non valido, corrotto o incompatibile.</string>
+
+    <!-- Notifica scadenza documenti 1 mese prima -->
+    <string name="doc_notify_one_month_title">Promemoria 1 mese prima</string>
+    <string name="doc_notify_one_month_desc">Ricevi una notifica privata circa 30 giorni prima della scadenza per poter rinnovare in tempo. Nessun dato sensibile verrà mostrato.</string>
+    <string name="doc_notify_requires_expiry">Imposta prima una data di scadenza per attivare il promemoria.</string>
+    <string name="doc_notify_permission_denied">Permesso notifiche negato: attiva le notifiche nelle impostazioni di sistema per ricevere il promemoria.</string>
+    <string name="doc_notify_active_badge">Promemoria attivo: 1 mese prima della scadenza</string>
+    <string name="doc_notify_channel_name">Promemoria scadenza documenti</string>
+    <string name="doc_notify_channel_desc">Avvisi locali riservati per ricordare il rinnovo dei documenti in scadenza senza mostrare dati personali.</string>
+    <string name="doc_notify_notification_title">Promemoria rinnovo documento</string>
+    <string name="doc_notify_notification_body">Uno o più documenti salvati in Cassa Forte scadono tra circa un mese. Apri Documenti per verificare.</string>
+
+    <!-- Generatore Password Sicure -->
+    <string name="settings_password_generator_title">Generatore password</string>
+    <string name="settings_password_generator_desc">Crea password ad alta entropia per siti web e app</string>
+    <string name="cd_password_generator">Apri generatore password</string>
+    <string name="pwgen_title">Genera password sicura</string>
+    <string name="pwgen_subtitle">Generazione locale crittografica per siti web e applicazioni</string>
+    <string name="pwgen_length_label">Lunghezza: %1$d caratteri</string>
+    <string name="pwgen_uppercase">Maiuscole (A-Z)</string>
+    <string name="pwgen_lowercase">Minuscole (a-z)</string>
+    <string name="pwgen_digits">Numeri (0-9)</string>
+    <string name="pwgen_symbols">Simboli (!@#…)</string>
+    <string name="pwgen_exclude_ambiguous">Escludi caratteri ambigui (0, O, 1, l, I)</string>
+    <string name="pwgen_regenerate">Rigenera</string>
+    <string name="pwgen_copy">Copia</string>
+    <string name="pwgen_copied">Password generata copiata negli appunti</string>
+    <string name="pwgen_use_password">Usa password</string>
+    <string name="pwgen_create_credential">Salva per sito o app</string>
+    <string name="pwgen_strength_label">Sicurezza: %1$s (%2$d bit)</string>
+    <string name="pwgen_strength_weak">Debole</string>
+    <string name="pwgen_strength_fair">Discreta</string>
+    <string name="pwgen_strength_strong">Forte</string>
+    <string name="pwgen_strength_very_strong">Molto forte</string>
 </resources>

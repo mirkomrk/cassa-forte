@@ -76,6 +76,7 @@ data class VaultDocument(
   val pdfPath: String = "",
   val pdfFileName: String = "",
   val notes: String = "",
+  val notifyOneMonthBefore: Boolean = false,
   val createdAtMillis: Long = System.currentTimeMillis(),
   val updatedAtMillis: Long = System.currentTimeMillis(),
 ) {

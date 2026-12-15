@@ -9,8 +9,9 @@
 - Esclusione totale da backup automatici cloud/dispositivo (`android:allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`).
 
 ### Credenziali e Personalizzazione
-- Archivio credenziali con ricerca, filtri per categoria, generatore password e icone da preset, app installate e icon pack compatibili salvate localmente.
-- Sistema **Temi personalizzati salvabili (`Salva tema`)** su 10 slot colore separati per modalità Chiaro, Scuro e Sistema, con salvataggio, applicazione, modifica, duplicazione ed eliminazione con conferma.
+- Archivio credenziali con ricerca, filtri per categoria e icone da preset, app installate e icon pack compatibili salvate localmente.
+- **Generatore password sicuro (`SecureRandom`)** configurabile (`8–64` caratteri, maiuscole, minuscole, numeri, simboli, esclusione caratteri ambigui `0/O/1/l/I`, barra di robustezza/entropia e copia protetta), accessibile dalla barra superiore della dashboard, dalle Impostazioni e dalla schermata Aggiungi/Modifica credenziale per generare e salvare rapidamente password uniche per siti e app.
+- Sistema **Temi personalizzati salvabili (`Salva tema`)** su 10 slot colore separati per modalità Chiaro, Scuro e Sistema, con salvataggio, applicazione, modifica, duplicazione, eliminazione con conferma, **deposito/esportazione** e **importazione** di file tema `.cassafortetheme.json` tramite Storage Access Framework con validazione rigida e gestione automatica dei nomi duplicati.
 - Controllo manuale aggiornamenti in-app (**Impostazioni → Aggiornamenti**) tramite GitHub Releases API con riconoscimento release stabili/beta, changelog e download diretto dell'asset `.apk`.
 
 ### Wallet — Carte Fedeltà e Carte Spesa
@@ -24,7 +25,7 @@
 - **Ri-autenticazione obbligatoria** all'apertura di Documenti (PIN, Sequenza o Biometria) e blocco automatico immediato con pulizia della cache in RAM quando si esce dalla sezione o si blocca la cassaforte.
 - Supporto per `Codice fiscale`, `Tessera sanitaria`, `Carta d'identità`, `Patente di guida`, `Passaporto` e `Altro documento` personalizzato, con intestatario, numero documento, data emissione, data scadenza, ente di rilascio, **fronte**, **retro**, **PDF** e note.
 - Acquisizione fotografica fronte/retro **CameraX** diretta in memoria RAM (nessuna copia in galleria), importazione immagini tramite **Photo Picker** e importazione **PDF** tramite **Storage Access Framework**.
-- Scheda dettaglio con separazione Fronte/Retro, zoom immagini a schermo intero (**pinch-to-zoom `1x–5x`**), visualizzatore **PDF multipagina** (`PdfRenderer`), sostituzione/rimozione individuale allegati, ricerca/filtri ed evidenziazione scadenze prossime in-app.
+- Scheda dettaglio con separazione Fronte/Retro, zoom immagini a schermo intero (**pinch-to-zoom `1x–5x`**), visualizzatore **PDF multipagina** (`PdfRenderer`), sostituzione/rimozione individuale allegati, ricerca/filtri, evidenziazione scadenze prossime in-app e **promemoria locale opzionale 1 mese prima della scadenza** (`POST_NOTIFICATIONS` su Android 13+, notifica generica priva di dati sensibili e compatibile con i backup cifrati `.vault` v4).
 - Cifratura locale AES-256-GCM dei record in Room (`vault_documents`, `MIGRATION_4_5`) e degli allegati binari `.enc` nella cartella privata `filesDir/vault_documents_enc`.
 
 ### Backup `.vault` (v4) e Server Privati (Nextcloud / WebDAV)

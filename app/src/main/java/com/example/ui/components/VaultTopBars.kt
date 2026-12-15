@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ fun VaultDashboardTopBar(
   onOpenBackup: () -> Unit,
   onOpenSettings: () -> Unit,
   modifier: Modifier = Modifier,
+  onOpenPasswordGenerator: (() -> Unit)? = null,
 ) {
   val customColors = VaultThemeColors.current
 
@@ -86,6 +88,19 @@ fun VaultDashboardTopBar(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+      if (onOpenPasswordGenerator != null) {
+        IconButton(
+          onClick = onOpenPasswordGenerator,
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("top_password_generator_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.AutoAwesome,
+            contentDescription = stringResource(R.string.cd_password_generator),
+            tint = customColors.icon,
+          )
+        }
+      }
+
       IconButton(
         onClick = onOpenBackup,
         modifier = Modifier.minimumInteractiveComponentSize().testTag("top_backup_button"),

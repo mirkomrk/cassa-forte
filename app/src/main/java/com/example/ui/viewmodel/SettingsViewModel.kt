@@ -13,6 +13,7 @@ import com.example.model.SavedCustomTheme
 import com.example.model.ThemeColorSlot
 import com.example.model.ThemePreference
 import com.example.model.ThemePreset
+import com.example.model.ThemeTransferCodec
 import com.example.ui.theme.ContrastWarning
 import com.example.ui.theme.ThemeContrastChecker
 import kotlinx.coroutines.Job
@@ -446,6 +447,75 @@ class SettingsViewModel(
         savedThemeDialog = null,
         snackbarMessageRes = if (deleted != null) R.string.custom_theme_deleted_snackbar else null,
         snackbarMessageArg = deleted?.name,
+        snackbarMessageText = null,
+      )
+    }
+  }
+
+  fun exportActiveThemePackage(defaultName: String): Pair<String, String> {
+    val state = uiState.value
+    val activeSaved =
+      state.activeSavedThemeId?.let { id ->
+        preferencesRepository.savedCustomThemes.value.firstOrNull { it.id == id }
+      }
+    val resolvedName = activeSaved?.name?.takeIf { it.isNotBlank() } ?: defaultName
+    val json =
+      ThemeTransferCodec.encodeExportPackage(
+        name = resolvedName,
+        light = preferencesRepository.lightPalette.value,
+        dark = preferencesRepository.darkPalette.value,
+      )
+    return ThemeTransferCodec.suggestedFileName(resolvedName) to json
+  }
+
+  fun exportSavedThemePackage(themeId: String): Pair<String, String>? {
+    val target =
+      preferencesRepository.savedCustomThemes.value.firstOrNull { it.id == themeId } ?: return null
+    val json =
+      ThemeTransferCodec.encodeExportPackage(
+        name = target.name,
+        light = target.toLightCustomPalette(),
+        dark = target.toDarkCustomPalette(),
+      )
+    return ThemeTransferCodec.suggestedFileName(target.name) to json
+  }
+
+  fun importCustomThemeFromJson(json: String) {
+    val decoded = ThemeTransferCodec.decodeImportPackage(json)
+    if (decoded == null) {
+      transientState.update {
+        it.copy(
+          snackbarMessageRes = R.string.custom_theme_import_error,
+          snackbarMessageArg = null,
+          snackbarMessageText = null,
+        )
+      }
+      return
+    }
+    val imported =
+      preferencesRepository.importCustomTheme(
+        name = decoded.name,
+        light = decoded.lightPalette,
+        dark = decoded.darkPalette,
+        applyImmediately = true,
+      )
+    transientState.update {
+      it.copy(
+        snackbarMessageRes =
+          if (imported != null) R.string.custom_theme_imported_snackbar
+          else R.string.custom_theme_import_error,
+        snackbarMessageArg = imported?.name,
+        snackbarMessageText = null,
+      )
+    }
+  }
+
+  fun onThemeExportFeedback(success: Boolean) {
+    transientState.update {
+      it.copy(
+        snackbarMessageRes =
+          if (success) R.string.custom_theme_export_success else R.string.custom_theme_export_error,
+        snackbarMessageArg = null,
         snackbarMessageText = null,
       )
     }

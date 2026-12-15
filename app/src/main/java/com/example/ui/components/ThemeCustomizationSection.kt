@@ -28,6 +28,8 @@ import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -92,6 +94,9 @@ fun ThemeCustomizationSection(
   onDuplicateSavedTheme: (SavedCustomTheme) -> Unit,
   onDeleteSavedTheme: (SavedCustomTheme) -> Unit,
   onResetFullPalette: () -> Unit,
+  onExportCurrentTheme: () -> Unit = {},
+  onImportTheme: () -> Unit = {},
+  onExportSavedTheme: (SavedCustomTheme) -> Unit = {},
 ) {
   val customColors = VaultThemeColors.current
 
@@ -404,6 +409,64 @@ fun ThemeCustomizationSection(
         Text(text = stringResource(R.string.custom_theme_save_button))
       }
 
+      // Deposit (Export) current theme & Import theme from file
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        OutlinedButton(
+          onClick = onExportCurrentTheme,
+          shape = RoundedCornerShape(12.dp),
+          border = BorderStroke(1.dp, customColors.border),
+          modifier =
+            Modifier
+              .weight(1f)
+              .heightIn(min = 48.dp)
+              .testTag("custom_theme_export_current_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.FileUpload,
+            contentDescription = null,
+            tint = customColors.icon,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text = stringResource(R.string.custom_theme_export_current_button),
+            color = customColors.primaryText,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+
+        OutlinedButton(
+          onClick = onImportTheme,
+          shape = RoundedCornerShape(12.dp),
+          border = BorderStroke(1.dp, customColors.border),
+          modifier =
+            Modifier
+              .weight(1f)
+              .heightIn(min = 48.dp)
+              .testTag("custom_theme_import_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.FileDownload,
+            contentDescription = null,
+            tint = customColors.icon,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text = stringResource(R.string.custom_theme_import_button),
+            color = customColors.primaryText,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+
       HorizontalDivider(color = customColors.border)
 
       // Saved user themes list (persistent)
@@ -531,6 +594,17 @@ fun ThemeCustomizationSection(
                     )
                   }
                   IconButton(
+                    onClick = { onExportSavedTheme(savedTheme) },
+                    modifier = Modifier.size(48.dp).testTag("saved_theme_export_${savedTheme.id}"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Outlined.FileUpload,
+                      contentDescription = stringResource(R.string.custom_theme_export_saved_button),
+                      tint = customColors.icon,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  }
+                  IconButton(
                     onClick = { onDeleteSavedTheme(savedTheme) },
                     modifier = Modifier.size(48.dp).testTag("saved_theme_delete_${savedTheme.id}"),
                   ) {
@@ -592,6 +666,7 @@ fun SavedThemeDialogHost(
     is SavedThemeDialogState.Create -> {
       AlertDialog(
         onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = VaultScreenSecurity.dialogSecurePolicy),
         containerColor = customColors.surface,
         title = {
           Text(
@@ -634,6 +709,7 @@ fun SavedThemeDialogHost(
     is SavedThemeDialogState.Edit -> {
       AlertDialog(
         onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = VaultScreenSecurity.dialogSecurePolicy),
         containerColor = customColors.surface,
         title = {
           Text(
@@ -695,6 +771,7 @@ fun SavedThemeDialogHost(
     is SavedThemeDialogState.ConfirmDelete -> {
       AlertDialog(
         onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = VaultScreenSecurity.dialogSecurePolicy),
         containerColor = customColors.surface,
         title = {
           Text(

@@ -1,6 +1,8 @@
 package com.example.data
 
 import android.content.Context
+import com.example.data.documents.AndroidDocumentExpiryNotificationScheduler
+import com.example.data.documents.DocumentExpiryNotificationScheduler
 import com.example.data.documents.DocumentFileStorage
 import com.example.data.documents.DocumentRepository
 import com.example.data.documents.EncryptedDocumentFileStorage
@@ -99,6 +101,10 @@ class VaultAppContainer(context: Context) {
     )
   }
 
+  val documentExpiryNotificationScheduler: DocumentExpiryNotificationScheduler by lazy {
+    AndroidDocumentExpiryNotificationScheduler(appContext)
+  }
+
   val backupManager: VaultBackupManager by lazy {
     VaultBackupManager(
       context = appContext,
@@ -108,6 +114,7 @@ class VaultAppContainer(context: Context) {
       walletRepository = walletRepository,
       documentRepository = documentRepository,
       documentFileStorage = documentFileStorage,
+      documentNotificationScheduler = documentExpiryNotificationScheduler,
     )
   }
 

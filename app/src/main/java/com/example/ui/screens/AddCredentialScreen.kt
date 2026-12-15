@@ -51,7 +51,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -71,6 +74,8 @@ import com.example.model.ServiceIconType
 import com.example.ui.components.CredentialIconSelectorSection
 import com.example.ui.components.IconPackPickerSheet
 import com.example.ui.components.InstalledAppsPickerSheet
+import com.example.ui.components.PasswordGeneratorDialog
+import com.example.ui.components.PasswordStrengthBar
 import com.example.ui.components.VaultPrimaryButton
 import com.example.ui.components.VaultSubScreenTopBar
 import com.example.ui.components.VaultTonalButton
@@ -103,19 +108,32 @@ fun AddCredentialScreen(
   onDismissIconError: () -> Unit,
   onFavoriteToggle: (Boolean) -> Unit,
   onTogglePasswordVisibility: () -> Unit,
-  onSuggestPassword: () -> Unit,
+  onApplyGeneratedPassword: (String) -> Unit,
   onSaveClick: () -> Unit,
   onBack: () -> Unit,
+  clipboardAutoClearEnabled: Boolean = true,
 ) {
   val customColors = VaultThemeColors.current
   val snackbarHostState = remember { SnackbarHostState() }
   val iconErrorText = stringResource(R.string.icon_error_loading_image)
+  var showPasswordGeneratorDialog by remember { mutableStateOf(false) }
 
   LaunchedEffect(uiState.showIconError) {
     if (uiState.showIconError) {
       snackbarHostState.showSnackbar(iconErrorText)
       onDismissIconError()
     }
+  }
+
+  if (showPasswordGeneratorDialog) {
+    PasswordGeneratorDialog(
+      clipboardAutoClearEnabled = clipboardAutoClearEnabled,
+      onDismiss = { showPasswordGeneratorDialog = false },
+      onUsePassword = { generated ->
+        onApplyGeneratedPassword(generated)
+        showPasswordGeneratorDialog = false
+      },
+    )
   }
 
   if (uiState.showIconPacksSheet) {
@@ -310,12 +328,19 @@ fun AddCredentialScreen(
                 colors = vaultTextFieldColors(),
               )
 
+              if (uiState.password.isNotEmpty()) {
+                PasswordStrengthBar(
+                  password = uiState.password,
+                  modifier = Modifier.padding(top = 4.dp),
+                )
+              }
+
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
               ) {
                 TextButton(
-                  onClick = onSuggestPassword,
+                  onClick = { showPasswordGeneratorDialog = true },
                   modifier = Modifier.testTag("add_suggest_password_button"),
                 ) {
                   Icon(
