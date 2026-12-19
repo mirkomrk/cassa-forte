@@ -1,18 +1,5 @@
 # Cassa Forte
 
-**Cassa Forte** è un'app Android per custodire credenziali, carte fedeltà e documenti personali in una cassaforte locale protetta da cifratura.
-
-> **Stato:** beta pubblica (`1.0.0-beta`). Prima di affidare all'app dati importanti, conserva una copia di backup e verifica di poterla ripristinare.
-
-[Scarica l'ultima versione](https://github.com/mirkomrk/cassa-forte/releases) · [Registro modifiche](CHANGELOG.md) · [Informativa privacy](store-assets/PRIVACY_POLICY.md)
-
-<p align="center">
-  <img src="store-assets/photo_2026-12-16_00-31-30.jpg" alt="Panoramica grafica delle schermate e delle funzioni di Cassa Forte" width="800">
-</p>
-<p align="center"><em>Grafica illustrativa: alcune diciture mostrano obiettivi futuri e non funzioni già disponibili.</em></p>
-
-# Cassa Forte
-
 **Cassa Forte** è un'app Android per custodire credenziali, carte fedeltà e copie digitali di documenti personali in un archivio protetto sul dispositivo.
 
 > **Versione:** `2.0.0-beta`. Il progetto è in beta: conserva backup aggiornati e verifica il ripristino prima di affidare all'app dati importanti.
